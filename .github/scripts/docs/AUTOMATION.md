@@ -153,7 +153,7 @@ automation PR merges do not recursively start another writer run.
 
 ## Runtime, access, and cost
 
-The CLI is installed as `@github/copilot@1.0.105`, and Actions are pinned to
+The CLI is installed as `@github/copilot@1.0.120`, and Actions are pinned to
 immutable commit SHAs in the workflow. Unattended CLI authentication uses
 `COPILOT_GITHUB_TOKEN`, the environment-variable flow documented for CI/CD by
 GitHub; the workflow does not use a device-code flow or an invented service
