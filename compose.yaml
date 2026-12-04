@@ -1,6 +1,6 @@
 # Touchline on a single host (Raspberry Pi 4 / 8 GB / SSD, arm64; also works on amd64).
 #   cp .env.example .env    # set POSTGRES_PASSWORD, SQL_PASSWORD and the sign-in settings (OIDC_*, SESSION_SECRET)
-#   docker compose up -d --wait                  # PostgreSQL 18 + app on 127.0.0.1:3001
+#   docker compose up -d --wait                  # PostgreSQL 19 + app on 127.0.0.1:3001
 #   docker compose --profile https up -d --wait  # also Caddy with automatic HTTPS (TOUCHLINE_DOMAIN)
 # Development only needs the database: docker compose up -d --wait postgres
 name: touchline
@@ -13,7 +13,7 @@ x-logging: &logging
 
 services:
   postgres:
-    image: postgres:18
+    image: postgres:19
     restart: unless-stopped
     environment:
       # Superuser "postgres": administration and backups only. The app uses SQL_USER (see deploy/postgres/initdb).
@@ -84,7 +84,8 @@ services:
       # Loopback only: psql/scripts on the host and local development. Never publish PostgreSQL to the LAN or internet.
       - "127.0.0.1:${POSTGRES_PUBLISH_PORT:-5432}:5432"
     volumes:
-      # PostgreSQL 18 images keep data under /var/lib/postgresql/18/docker; mount the parent directory.
+      # PostgreSQL 19 images keep data under /var/lib/postgresql/19/docker; mount the parent directory.
+      # An existing PostgreSQL 18 volume is not upgraded in place: dump it before switching, restore after.
       - postgres-data:/var/lib/postgresql
       - ./deploy/postgres/initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:

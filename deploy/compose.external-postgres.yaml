@@ -1,4 +1,4 @@
-# Touchline app only, for a host that already runs PostgreSQL 18 and a reverse proxy (for example a Pi with a
+# Touchline app only, for a host that already runs PostgreSQL 19 and a reverse proxy (for example a Pi with a
 # shared `postgres` container on the Docker network "postgres" and Caddy on the host network).
 #   cp deploy/compose.external-postgres.yaml compose.yaml   # next to a .env (see .env.example)
 #   docker compose run --rm app npm run accounts:migrate -- --apply --yes   # once, creates the account registry

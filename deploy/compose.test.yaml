@@ -1,10 +1,10 @@
-# Disposable PostgreSQL 18 for `npm run test:local` (project "touchline-checks"). Test data only:
+# Disposable PostgreSQL 19 for `npm run test:local` (project "touchline-checks"). Test data only:
 # durability is traded for speed. Never point the app or real careers at this instance.
 name: touchline-checks
 
 services:
   postgres:
-    image: postgres:18
+    image: postgres:19
     environment:
       POSTGRES_PASSWORD: ${SQL_PASSWORD:?test-local writes SQL_PASSWORD to .env.test.local}
       POSTGRES_DB: touchline_checks

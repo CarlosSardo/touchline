@@ -1,6 +1,6 @@
 name: CI
 
-# CI: full verification against throwaway PostgreSQL 18 containers, without secrets, on every pull request
+# CI: full verification against throwaway PostgreSQL 19 containers, without secrets, on every pull request
 # and every relevant push to main. Each job runs scripts/ci.sh, the same Dagger pipeline (.dagger/modules/touchline-ci)
 # developers run locally with `npm run ci`, on a local Dagger engine in the runner's Docker. No Dagger Cloud.
 # A push whose exact git tree is the one every job tested and passed on its pull request (the PR's test merge,
@@ -188,7 +188,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Backend tests, shard ${{ matrix.shard }}/3, against a disposable PostgreSQL 18 (scripts/ci.sh backend)
+      - name: Backend tests, shard ${{ matrix.shard }}/3, against a disposable PostgreSQL 19 (scripts/ci.sh backend)
         run: scripts/ci.sh backend --shard=${{ matrix.shard }}/3
       - name: Upload logs
         if: ${{ !cancelled() }}
@@ -241,7 +241,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Playwright e2e, shard ${{ matrix.shard }}/2, against a disposable PostgreSQL 18 (scripts/ci.sh e2e)
+      - name: Playwright e2e, shard ${{ matrix.shard }}/2, against a disposable PostgreSQL 19 (scripts/ci.sh e2e)
         run: scripts/ci.sh e2e --shard=${{ matrix.shard }}/2
       - name: Upload Playwright report and logs
         if: ${{ !cancelled() }}

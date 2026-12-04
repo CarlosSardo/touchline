@@ -39,7 +39,7 @@ Versions here describe the reviewed manifests; use the lockfile and deployment i
 | Presentation | Repository CSS, Lucide icons, DM Sans/Manrope fonts, Recharts and custom pitch maps |
 | HTTP/application | Express 5, Zod request validation |
 | Identity | `openid-client` 6, operator-owned OIDC provider; Authelia is the reference integration |
-| Database | PostgreSQL 18 with `pg` connection pools and repository-owned SQL/migrations |
+| Database | PostgreSQL 19 with `pg` connection pools and repository-owned SQL/migrations |
 | Procedural simulation | `seedrandom`, Faker, geographic/city data, scheduling/statistics/optimization libraries and domain-specific algorithms |
 | Checks | Vitest, Supertest, Playwright, TypeScript build checks, oxlint, Prettier |
 | Delivery | Docker multi-stage/multi-architecture images, Compose, optional Caddy, GHCR, GitHub Actions and Dagger |
