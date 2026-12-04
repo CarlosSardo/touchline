@@ -11,7 +11,7 @@ Touchline's engineering workflow keeps application verification portable and dep
 
 Development runs Vite plus `tsx watch`; production type-checks and builds the UI, then serves it from Express. The Dockerfile separates the architecture-independent UI build from target-architecture production dependency installation. Runtime code remains root-owned while the process runs as `node`; temporary save files use `/tmp`.
 
-Vitest covers pure calculations and real-SQL integration. Supertest exercises HTTP behavior, Playwright exercises browser workflows, and world/match/season checks cover simulation invariants and storage budgets. `test:local` provisions an isolated PostgreSQL 18 target instead of substituting SQLite or disabling SQL checks.
+Vitest covers pure calculations and real-SQL integration. Supertest exercises HTTP behavior, Playwright exercises browser workflows, and world/match/season checks cover simulation invariants and storage budgets. `test:local` provisions an isolated PostgreSQL 19 target instead of substituting SQLite or disabling SQL checks.
 
 The authoritative command catalog is in [DEVELOPMENT.md](https://github.com/CarlosSardo/touchline/blob/main/DEVELOPMENT.md#testing-and-verification).
 
@@ -54,7 +54,7 @@ Deploy uses an ephemeral GitHub package token rather than a stored deployment cr
 
 ## Two supported Compose shapes
 
-The root stack bundles PostgreSQL 18, the app and optional Caddy. PostgreSQL binds only to host loopback, uses a dedicated persistent volume and creates a non-superuser application owner role on initial volume creation. App publication is loopback by default; Caddy can terminate HTTPS.
+The root stack bundles PostgreSQL 19, the app and optional Caddy. PostgreSQL binds only to host loopback, uses a dedicated persistent volume and creates a non-superuser application owner role on initial volume creation. App publication is loopback by default; Caddy can terminate HTTPS.
 
 The external-PostgreSQL variant contains only the app on an existing Docker database network, behind an existing proxy. `scripts/deploy.sh` installs **this variant**. It is not a generic deploy helper for replacing the root bundled database stack.
 

@@ -206,12 +206,12 @@ export class TouchlineCi {
       .withExec(["mkdir", "-p", STATUS])
   }
 
-  /** A throwaway PostgreSQL 18 with the test database touchline_checks. */
+  /** A throwaway PostgreSQL 19 with the test database touchline_checks. */
   @func()
   postgres(password: Secret): Service {
     return dag
       .container()
-      .from("postgres:18")
+      .from("postgres:19")
       .withEnvVariable("POSTGRES_DB", SQL_DATABASE)
       .withEnvVariable("POSTGRES_INITDB_ARGS", "--locale-provider=builtin --builtin-locale=C.UTF-8 --encoding=UTF8")
       .withSecretVariable("POSTGRES_PASSWORD", password)

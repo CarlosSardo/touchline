@@ -11,7 +11,7 @@ const DATABASE = "touchline_checks";
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "::1"]);
 const USAGE = `Usage: tsx scripts/test-local.ts [--no-docker] [--] [COMMAND [ARGS...]]
 Runs COMMAND (default: npm test) against isolated touchline_test_/touchline_e2e_ schemas in the ${DATABASE} database.
-Default: starts a disposable PostgreSQL 18 container (docker compose project touchline-checks, deploy/compose.test.yaml)
+Default: starts a disposable PostgreSQL 19 container (docker compose project touchline-checks, deploy/compose.test.yaml)
 on 127.0.0.1:${PORT}; its generated password stays in the ignored .env.test.local.
 --no-docker: uses an already-running loopback PostgreSQL from SQL_HOST, SQL_PORT, SQL_USER and SQL_PASSWORD
 (SQL_SSL optional) and creates ${DATABASE} there if it is missing.`;
@@ -37,7 +37,7 @@ async function dockerTarget(): Promise<Target> {
   await chmod(".env.test.local", 0o600);
   if (!local.SQL_PASSWORD || local.SQL_PORT !== PORT)
     throw new Error(`Local test credentials require SQL_PASSWORD and SQL_PORT=${PORT} in .env.test.local (delete the file to regenerate it).`);
-  console.log(`[Local SQL] Starting disposable PostgreSQL 18 on 127.0.0.1:${PORT}.`);
+  console.log(`[Local SQL] Starting disposable PostgreSQL 19 on 127.0.0.1:${PORT}.`);
   // An empty Docker config keeps credential helpers and registry logins out of the test run.
   const dockerConfig = await mkdtemp(join(tmpdir(), "touchline-docker-"));
   try {

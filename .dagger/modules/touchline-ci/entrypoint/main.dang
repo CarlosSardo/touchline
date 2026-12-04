@@ -82,7 +82,7 @@ type Entrypoint implements ModuleEntrypoint {
         )
         .withFunction(
           function("postgres", typeDef.withObject("Service"))
-            .withDescription("A throwaway PostgreSQL 18 with the test database touchline_checks.")
+            .withDescription("A throwaway PostgreSQL 19 with the test database touchline_checks.")
             .withSourceMap(sourceMap("src/index.ts", 211, 3))
             .withArg("password", typeDef.withObject("Secret"), sourceMap: sourceMap("src/index.ts", 211, 12)),
         )
