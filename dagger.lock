@@ -12,6 +12,7 @@
 ["","oci-sha",["docker.io/library/golang:1.25-alpine"],"sha256:1ae0735f00daffa3aaf1363a5184c0d2dc55c78e3db4ec70241cdac97bf84b59"]
 ["","oci-sha",["docker.io/library/node:24.23.0-trixie-slim"],"sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143"]
 ["","oci-sha",["docker.io/library/postgres:18"],"sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328"]
+["","oci-sha",["docker.io/library/postgres:19"],"sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e"]
 ["","oci-sha",["mcr.microsoft.com/playwright:v1.65.2-noble"],"sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5"]
 ["","vanity-url",["https://dagger.io/sdk/helpers"],"https://github.com/dagger/sdk-helpers"]
 ["","vanity-url",["https://dagger.io/sdk/typescript"],"https://github.com/dagger/typescript-sdk"]

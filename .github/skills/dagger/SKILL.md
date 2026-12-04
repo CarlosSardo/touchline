@@ -131,7 +131,7 @@ dagger api call base directory --path=/app/dist export --path=./dist
 ```typescript
 const db = dag
   .container()
-  .from("postgres:18")
+  .from("postgres:19")
   .withSecretVariable("POSTGRES_PASSWORD", password)
   .withMountedTemp("/dev/shm", { size: 1024 ** 3 })
   .withExposedPort(5432)
