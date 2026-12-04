@@ -94,7 +94,7 @@ type Entrypoint implements ModuleEntrypoint {
             .withArg("tags", typeDef.withListOf(typeDef.withKind(TypeDefKind.STRING_KIND)), description: "Tags to push, e.g. sha-<commit> and latest", sourceMap: sourceMap("src/index.ts", 534, 5))
             .withArg("revision", typeDef.withKind(TypeDefKind.STRING_KIND), description: "Commit recorded in the image", sourceMap: sourceMap("src/index.ts", 535, 5))
             .withArg("username", typeDef.withKind(TypeDefKind.STRING_KIND), description: "Registry user", sourceMap: sourceMap("src/index.ts", 536, 5))
-            .withArg("password", typeDef.withObject("Secret"), description: "Registry token (pass as env:NAME)", sourceMap: sourceMap("src/index.ts", 537, 5))
+            .withArg("password", typeDef.withObject("Secret"), description: "Registry token (pass as env://NAME)", sourceMap: sourceMap("src/index.ts", 537, 5))
             .withArg("platforms", typeDef.withListOf(typeDef.withKind(TypeDefKind.STRING_KIND)).withOptional(true), description: "Platforms of the multi-arch image", sourceMap: sourceMap("src/index.ts", 538, 5)),
         )
         .withFunction(

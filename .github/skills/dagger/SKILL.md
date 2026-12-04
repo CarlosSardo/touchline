@@ -36,7 +36,7 @@ This skill targets **Dagger 1.0** (`v1.0.0-beta.31`). 1.0 renamed most 0.x comma
 | `dagger check`, `dagger check -l` | — |
 | `dagger -c 'script'` | `dagger` / `dagger shell` as a shell |
 | `dagger lock update` | `dagger update` |
-| Secrets as `env:NAME`, `file:PATH`, `cmd:"..."` | `env://NAME` |
+| Secrets as `env://NAME`, `file://PATH`, `cmd://COMMAND` | `env:NAME` (rejected since beta.31) |
 
 Files: `dagger.toml` (workspace config), `dagger.lock` (pinned images and git refs), and per module `dagger-module.toml`, `src/`, generated `clients/`, `__dagger.dispatch.ts`, `entrypoint/`. Commit all of them; 1.0 modules do not generate code at runtime.
 
@@ -142,7 +142,7 @@ container.withServiceBinding("postgres", db) // reachable as host "postgres" onc
 
 ### Secrets
 
-Pass secrets as `Secret` arguments (`--token=env:TOKEN`) or create them with `dag.setSecret(uniqueName, value)`; use `withSecretVariable`, never `withEnvVariable`. Dagger redacts secret values from its own output, but not from files a command writes, so redact log files before exporting them.
+Pass secrets as `Secret` arguments (`--token=env://TOKEN`) or create them with `dag.setSecret(uniqueName, value)`; use `withSecretVariable`, never `withEnvVariable`. Dagger redacts secret values from its own output, but not from files a command writes, so redact log files before exporting them.
 
 ### Multi-platform images
 
