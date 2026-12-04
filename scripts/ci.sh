@@ -189,7 +189,7 @@ publish_cmd() {
   : "${IMAGE_REPOSITORY:?}" "${IMAGE_TAGS:?}" "${SOURCE_REVISION:?}" "${REGISTRY_USER:?}" "${REGISTRY_TOKEN:?}"
   local refs
   refs="$(dagger "${progress[@]}" api call publish --repository="$IMAGE_REPOSITORY" --tags="$IMAGE_TAGS" \
-    --revision="$SOURCE_REVISION" --username="$REGISTRY_USER" --password=env:REGISTRY_TOKEN)"
+    --revision="$SOURCE_REVISION" --username="$REGISTRY_USER" --password=env://REGISTRY_TOKEN)"
   printf '%s\n' "$refs"
   local digest_ref
   digest_ref="$(printf '%s\n' "$refs" | grep -oE '[^ ]+@sha256:[0-9a-f]{64}' | head -n 1 || true)"

@@ -525,7 +525,7 @@ export class TouchlineCi {
    * @param tags Tags to push, e.g. sha-<commit> and latest
    * @param revision Commit recorded in the image
    * @param username Registry user
-   * @param password Registry token (pass as env:NAME)
+   * @param password Registry token (pass as env://NAME)
    * @param platforms Platforms of the multi-arch image
    */
   @func()
