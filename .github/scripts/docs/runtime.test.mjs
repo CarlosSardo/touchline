@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import {
+  CLI_VERSION,
   checkerPrompt,
   captureReport,
   copilotArguments,
@@ -172,7 +173,7 @@ for (const invalidReport of [false, true]) {
         const { appendFileSync } = require("node:fs");
         const { execFileSync } = require("node:child_process");
         const args = process.argv.slice(2);
-        if (args[0] === "--version") { console.log("1.0.105"); process.exit(0); }
+        if (args[0] === "--version") { console.log("1.0.120"); process.exit(0); }
         appendFileSync(process.env.TEST_TRACE, JSON.stringify({ tool: "copilot", args }) + "\\n");
         const prompt = args[args.indexOf("-p") + 1];
         if (prompt.includes("You maintain Touchline's user-facing documentation.")) { console.log("No changes needed"); process.exit(0); }
@@ -405,4 +406,14 @@ test("checker response must be current, complete, passing, and fully reviewed", 
   assert.throws(() => reportHasPassShape({
     ...valid, coverage: { ...valid.coverage, unreviewedFiles: ["README.md"] },
   }, head, base), /incomplete or stale/);
+});
+
+test("workflow installs the Copilot CLI version enforced by the runtime guard", () => {
+  const workflow = readFileSync(
+    new URL("../../workflows/docs-maintenance.yml", import.meta.url),
+    "utf8",
+  );
+  const installed = [...workflow.matchAll(/@github\/copilot@(\S+)/g)].map((match) => match[1]);
+  assert.ok(installed.length > 0, "docs-maintenance.yml must install @github/copilot");
+  assert.deepEqual(new Set(installed), new Set([CLI_VERSION]));
 });

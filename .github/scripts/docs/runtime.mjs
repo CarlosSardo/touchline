@@ -37,7 +37,7 @@ import {
 } from "./review-cost.mjs";
 import { finalCheckerResponse } from "./cli-output.mjs";
 
-const CLI_VERSION = "1.0.105";
+export const CLI_VERSION = "1.0.120";
 const MAX_REPORT_BYTES = 8 * 1024 * 1024;
 const MAX_FEEDBACK_BYTES = 12 * 1024;
 const REQUIRED_STATUS_CHECKS = [
