@@ -12,6 +12,7 @@ import {
   main,
   reportHasPassShape,
   responseDiagnostic,
+  safeFeedback,
   validateMainProtection,
   validateMainRules,
   writerPrompt,
@@ -406,6 +407,42 @@ test("checker response must be current, complete, passing, and fully reviewed", 
   assert.throws(() => reportHasPassShape({
     ...valid, coverage: { ...valid.coverage, unreviewedFiles: ["README.md"] },
   }, head, base), /incomplete or stale/);
+});
+
+test("rejected checker reports still give the writer every blocking finding within the feedback limit", () => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), "touchline-docs-feedback-test-"));
+  temporaryDirectories.push(directory);
+  const supported = Array.from({ length: 90 }, (_, index) => ({
+    id: `supported-${index}`, claim: "x".repeat(600), status: "supported",
+    subjectFiles: ["README.md"], evidence: [{ path: "README.md", startLine: 1, endLine: 1, explanation: "y".repeat(300) }],
+  }));
+  const report = {
+    schemaVersion: 1, headSha: head, baseSha: base,
+    claims: [
+      ...supported,
+      { id: "city-package-version", claim: "README names cities.json 1.1.61.", status: "contradicted",
+        subjectFiles: ["README.md"], evidence: [{ path: "package.json", startLine: 1, endLine: 1, explanation: "Resolved 1.1.67." }] },
+      { id: "screenshot-provenance", claim: "Screenshots match HEAD.", status: "unverified", evidence: [] },
+    ],
+    omissions: [{ description: "REQUIREMENTS still advertises world expansion.", status: "unresolved", subjectFiles: ["REQUIREMENTS.md"], evidence: [] }],
+    coverage: { reviewedFiles: ["README.md"], unreviewedFiles: ["server/recruitment.ts"] },
+  };
+  const reportPath = path.join(directory, "report.json");
+  let rejected;
+  assert.throws(() => captureReport(JSON.stringify(report), reportPath), (error) => {
+    assert.match(error.message, /incomplete or stale report \(1 unreviewed files, 1 contradicted claims, 1 unverified claims, 1 unresolved omissions\)/);
+    rejected = error;
+    return true;
+  });
+  assert.throws(() => readFileSync(reportPath), /ENOENT/);
+  const feedback = safeFeedback(rejected);
+  assert.ok(Buffer.byteLength(feedback) <= 12 * 1024);
+  assert.match(feedback, /server\/recruitment\.ts/);
+  assert.match(feedback, /REQUIREMENTS still advertises world expansion/);
+  assert.match(feedback, /city-package-version/);
+  assert.match(feedback, /screenshot-provenance/);
+  assert.doesNotMatch(feedback, /supported-0/);
+  assert.equal(safeFeedback(new Error("Writer failed")), "Writer failed");
 });
 
 test("workflow installs the Copilot CLI version enforced by the runtime guard", () => {
