@@ -329,19 +329,48 @@ export function checkerPrompt({ head, base, mode, changedPaths }) {
   ].join("\n");
 }
 
-export function reportHasPassShape(report, head, base) {
-  if (!report || typeof report !== "object" || Array.isArray(report) ||
-      report.schemaVersion !== 1 || report.headSha !== head || report.baseSha !== base ||
-      !Array.isArray(report.claims) || !report.claims.length ||
-      !Array.isArray(report.omissions) || !report.coverage ||
-      !Array.isArray(report.coverage.reviewedFiles) ||
-      !Array.isArray(report.coverage.unreviewedFiles) ||
-      report.coverage.unreviewedFiles.length !== 0) {
-    throw new Error("Fact-checker returned an incomplete or stale report");
+function reportProblems(report, head, base) {
+  if (!report || typeof report !== "object" || Array.isArray(report)) return ["not-an-object"];
+  const problems = [];
+  if (report.schemaVersion !== 1) problems.push("schemaVersion");
+  if (report.headSha !== head) problems.push("headSha");
+  if (report.baseSha !== base) problems.push("baseSha");
+  if (!Array.isArray(report.claims) || !report.claims.length) problems.push("claims");
+  if (!Array.isArray(report.omissions)) problems.push("omissions");
+  if (!report.coverage || !Array.isArray(report.coverage.reviewedFiles)) problems.push("reviewedFiles");
+  if (!Array.isArray(report.coverage?.unreviewedFiles)) problems.push("unreviewedFiles");
+  else if (report.coverage.unreviewedFiles.length) {
+    problems.push(`${report.coverage.unreviewedFiles.length} unreviewed files`);
   }
-  if (report.claims.some((claim) => claim?.status !== "supported") ||
-      report.omissions.some((omission) => omission?.status !== "resolved")) {
-    throw new Error("Fact-check report contains an unsupported claim or unresolved omission");
+  return problems;
+}
+
+function blockedFindingCounts(report) {
+  const counts = {};
+  for (const claim of Array.isArray(report?.claims) ? report.claims : []) {
+    if (claim?.status !== "supported") counts[`${claim?.status ?? "invalid"} claims`] = (counts[`${claim?.status ?? "invalid"} claims`] ?? 0) + 1;
+  }
+  const unresolved = (Array.isArray(report?.omissions) ? report.omissions : [])
+    .filter((omission) => omission?.status !== "resolved").length;
+  if (unresolved) counts["unresolved omissions"] = unresolved;
+  return Object.entries(counts).map(([name, count]) => `${count} ${name}`);
+}
+
+function rejectReport(message, report) {
+  const error = new Error(message);
+  // The rejected report never becomes a passing artifact; it only supplies bounded writer feedback.
+  if (report && typeof report === "object" && !Array.isArray(report)) error.report = report;
+  return error;
+}
+
+export function reportHasPassShape(report, head, base) {
+  const problems = reportProblems(report, head, base);
+  const blocked = blockedFindingCounts(report);
+  if (problems.length) {
+    throw rejectReport(`Fact-checker returned an incomplete or stale report (${[...problems, ...blocked].join(", ")})`, report);
+  }
+  if (blocked.length) {
+    throw rejectReport(`Fact-check report contains an unsupported claim or unresolved omission (${blocked.join(", ")})`, report);
   }
   return report;
 }
@@ -619,14 +648,63 @@ async function verifyPullRequest({ trustedRoot, candidateRoot, base, head }) {
   }
 }
 
-function safeFeedback(error, report) {
-  const reportFeedback = report ? JSON.stringify({
-    claims: report.claims,
-    omissions: report.omissions,
-    unreviewedFiles: report.coverage?.unreviewedFiles,
-  }) : "";
-  const message = `${error.message}\n${reportFeedback}`.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, " ");
-  return Buffer.from(message, "utf8").subarray(0, MAX_FEEDBACK_BYTES).toString("utf8");
+function feedbackText(value, limit) {
+  return String(value ?? "").replace(/[\u0000-\u001f]/g, " ").slice(0, limit);
+}
+
+function feedbackPaths(item) {
+  const paths = [
+    ...(Array.isArray(item?.subjectFiles) ? item.subjectFiles : []),
+    ...(Array.isArray(item?.evidence) ? item.evidence.map((entry) => entry?.path) : []),
+  ].filter((name) => typeof name === "string");
+  return [...new Set(paths)].slice(0, 6).map((name) => feedbackText(name, 200));
+}
+
+function lastExplanation(item) {
+  const evidence = Array.isArray(item?.evidence) ? item.evidence : [];
+  return feedbackText(evidence.at(-1)?.explanation, 300);
+}
+
+export function safeFeedback(error, report = error?.report) {
+  const header = feedbackText(error?.message, 1000);
+  const items = [];
+  const unreviewed = Array.isArray(report?.coverage?.unreviewedFiles) ? report.coverage.unreviewedFiles : [];
+  if (unreviewed.length) {
+    items.push({ unreviewedFiles: unreviewed.slice(0, 50).map((name) => feedbackText(name, 200)) });
+  }
+  const omissions = Array.isArray(report?.omissions) ? report.omissions : [];
+  for (const omission of omissions.filter((item) => item?.status !== "resolved")) {
+    items.push({
+      omission: feedbackText(omission?.description, 600),
+      status: feedbackText(omission?.status, 20),
+      paths: feedbackPaths(omission),
+    });
+  }
+  const claims = Array.isArray(report?.claims) ? report.claims : [];
+  for (const status of ["contradicted", "unverified"]) {
+    for (const claim of claims.filter((item) => item?.status === status)) {
+      items.push({
+        id: feedbackText(claim?.id, 100),
+        status,
+        claim: feedbackText(claim?.claim, 400),
+        reason: lastExplanation(claim),
+        paths: feedbackPaths(claim),
+      });
+    }
+  }
+  for (const claim of claims.filter((item) => !["supported", "contradicted", "unverified"].includes(item?.status))) {
+    items.push({ id: feedbackText(claim?.id, 100), status: "invalid", claim: feedbackText(claim?.claim, 400) });
+  }
+  let feedback = header;
+  let included = 0;
+  for (const item of items) {
+    const line = `\n${JSON.stringify(item)}`;
+    if (Buffer.byteLength(feedback + line) > MAX_FEEDBACK_BYTES - 120) break;
+    feedback += line;
+    included += 1;
+  }
+  if (included < items.length) feedback += `\n(${items.length - included} further blocking findings omitted to fit the feedback limit)`;
+  return feedback;
 }
 
 async function maintain(root, outputDirectory) {
@@ -710,8 +788,8 @@ async function maintain(root, outputDirectory) {
       if (attempt === 3) {
         throw new Error(`Documentation verification failed after three attempts: ${error.message}`);
       }
-      feedback = safeFeedback(error, report);
-      console.error(`Attempt ${attempt} did not pass; retrying with bounded verifier feedback.`);
+      feedback = safeFeedback(error, report ?? error.report);
+      console.error(`Attempt ${attempt} did not pass (${error.message.slice(0, 300)}); retrying with bounded verifier feedback.`);
     } finally {
       if (checkerWorktree) removeWorktree(root, checkerWorktree);
       else rmSync(checkerDirectory, { recursive: true, force: true });

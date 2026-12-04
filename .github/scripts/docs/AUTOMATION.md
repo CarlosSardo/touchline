@@ -26,6 +26,9 @@ The workflow has three trust boundaries:
    locked dependencies and its `npm run verify` also run on the
    exact candidate tree without the Copilot token. Up to three writer/checker
    attempts are allowed; any uncertainty or exhausted attempt fails closed.
+   A rejected report is never persisted, but its blocking findings (unreviewed
+   files, unresolved omissions, then contradicted and unverified claims) are
+   passed to the next writer attempt as bounded, sanitized feedback.
 3. Only a separate publish job receives a repository-scoped GitHub App token.
    It checks the source revision is still current, verifies the artifact hash
    and reconstructed content tree, pushes a docs-only branch, opens a PR, and
