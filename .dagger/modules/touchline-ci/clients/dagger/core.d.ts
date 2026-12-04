@@ -1978,6 +1978,292 @@ declare class Tracer {
  */
 declare function getTracer(name?: string): Tracer;
 
+declare const ERROR_CODES: {
+    /**
+     * {@link GraphQLRequestError}
+     */
+    readonly GraphQLRequestError: "D100";
+    /**
+     * {@link UnknownDaggerError}
+     */
+    readonly UnknownDaggerError: "D101";
+    /**
+     * {@link TooManyNestedObjectsError}
+     */
+    readonly TooManyNestedObjectsError: "D102";
+    /**
+     * {@link EngineSessionConnectParamsParseError}
+     */
+    readonly EngineSessionConnectParamsParseError: "D103";
+    /**
+     * {@link EngineSessionConnectionTimeoutError}
+     */
+    readonly EngineSessionConnectionTimeoutError: "D104";
+    /**
+     * {@link EngineSessionError}
+     */
+    readonly EngineSessionError: "D105";
+    /**
+     * {@link InitEngineSessionBinaryError}
+     */
+    readonly InitEngineSessionBinaryError: "D106";
+    /**
+     * {@link DockerImageRefValidationError}
+     */
+    readonly DockerImageRefValidationError: "D107";
+    /**
+     * {@link NotAwaitedRequestError}
+     */
+    readonly NotAwaitedRequestError: "D108";
+    /**
+     * (@link ExecError}
+     */
+    readonly ExecError: "D109";
+    /**
+     * {@link IntrospectionError}
+     */
+    readonly IntrospectionError: "D110";
+};
+type ErrorCodesType = typeof ERROR_CODES;
+type ErrorNames = keyof ErrorCodesType;
+type ErrorCodes = ErrorCodesType[ErrorNames];
+
+interface DaggerSDKErrorOptions {
+    cause?: Error;
+}
+/**
+ * The base error. Every other error inherits this error.
+ */
+declare abstract class DaggerSDKError extends Error {
+    /**
+     * The name of the dagger error.
+     */
+    abstract readonly name: ErrorNames;
+    /**
+     * The dagger specific error code.
+     * Use this to identify dagger errors programmatically.
+     */
+    abstract readonly code: ErrorCodes;
+    /**
+     * The original error, which caused the DaggerSDKError.
+     */
+    cause?: Error;
+    protected constructor(message: string, options?: DaggerSDKErrorOptions);
+    /**
+     * @hidden
+     */
+    get [Symbol.toStringTag](): "GraphQLRequestError" | "UnknownDaggerError" | "TooManyNestedObjectsError" | "EngineSessionConnectParamsParseError" | "EngineSessionConnectionTimeoutError" | "EngineSessionError" | "InitEngineSessionBinaryError" | "DockerImageRefValidationError" | "NotAwaitedRequestError" | "ExecError" | "IntrospectionError";
+    /**
+     * Pretty prints the error
+     */
+    printStackTrace(): void;
+}
+
+/**
+ *  This error is thrown if the dagger SDK does not identify the error and just wraps the cause.
+ */
+declare class UnknownDaggerError extends DaggerSDKError {
+    name: "UnknownDaggerError";
+    code: "D101";
+    /**
+     * @hidden
+     */
+    constructor(message: string, options: DaggerSDKErrorOptions);
+}
+
+interface DockerImageRefValidationErrorOptions extends DaggerSDKErrorOptions {
+    ref: string;
+}
+/**
+ *  This error is thrown if the passed image reference does not pass validation and is not compliant with the
+ *  DockerImage constructor.
+ */
+declare class DockerImageRefValidationError extends DaggerSDKError {
+    name: "DockerImageRefValidationError";
+    code: "D107";
+    /**
+     *  The docker image reference, which caused the error.
+     */
+    ref: string;
+    /**
+     *  @hidden
+     */
+    constructor(message: string, options: DockerImageRefValidationErrorOptions);
+}
+
+interface EngineSessionConnectParamsParseErrorOptions extends DaggerSDKErrorOptions {
+    parsedLine: string;
+}
+/**
+ * This error is thrown if the EngineSession does not manage to parse the required connection parameters from the session binary
+ */
+declare class EngineSessionConnectParamsParseError extends DaggerSDKError {
+    name: "EngineSessionConnectParamsParseError";
+    code: "D103";
+    /**
+     *  the line, which caused the error during parsing, if the error was caused because of parsing.
+     */
+    parsedLine: string;
+    /**
+     * @hidden
+     */
+    constructor(message: string, options: EngineSessionConnectParamsParseErrorOptions);
+}
+
+interface ExecErrorOptions extends DaggerSDKErrorOptions {
+    cmd: string[];
+    exitCode: number;
+    stdout: string;
+    stderr: string;
+    extensions?: GraphQLErrorExtensions;
+}
+/**
+ *  API error from an exec operation in a pipeline.
+ */
+declare class ExecError extends DaggerSDKError {
+    name: "ExecError";
+    code: "D109";
+    /**
+     *  The command that caused the error.
+     */
+    cmd: string[];
+    /**
+     *  The exit code of the command.
+     */
+    exitCode: number;
+    /**
+     * The stdout of the command.
+     */
+    stdout: string;
+    /**
+     * The stderr of the command.
+     */
+    stderr: string;
+    /**
+     * GraphQL error extensions
+     */
+    extensions?: GraphQLErrorExtensions;
+    /**
+     *  @hidden
+     */
+    constructor(message: string, options: ExecErrorOptions);
+}
+
+interface GraphQLRequestErrorOptions extends DaggerSDKErrorOptions {
+    error: ClientError;
+}
+/**
+ *  This error originates from the dagger engine. It means that some error was thrown and sent back via GraphQL.
+ */
+declare class GraphQLRequestError extends DaggerSDKError {
+    name: "GraphQLRequestError";
+    code: "D100";
+    /**
+     *  The query and variables, which caused the error.
+     */
+    requestContext: ClientError["request"];
+    /**
+     *  the GraphQL response containing the error.
+     */
+    response: ClientError["response"];
+    /**
+     *  The GraphQL error extentions.
+     */
+    extensions?: GraphQLErrorExtensions;
+    /**
+     *  @hidden
+     */
+    constructor(message: string, options: GraphQLRequestErrorOptions);
+}
+
+/**
+ *  This error is thrown if the dagger binary cannot be copied from the dagger docker image and copied to the local host.
+ */
+declare class InitEngineSessionBinaryError extends DaggerSDKError {
+    name: "InitEngineSessionBinaryError";
+    code: "D106";
+    /**
+     *  @hidden
+     */
+    constructor(message: string, options?: DaggerSDKErrorOptions);
+}
+
+interface TooManyNestedObjectsErrorOptions extends DaggerSDKErrorOptions {
+    response: unknown;
+}
+/**
+ *  Dagger only expects one response value from the engine. If the engine returns more than one value this error is thrown.
+ */
+declare class TooManyNestedObjectsError extends DaggerSDKError {
+    name: "TooManyNestedObjectsError";
+    code: "D102";
+    /**
+     *  the response containing more than one value.
+     */
+    response: unknown;
+    /**
+     * @hidden
+     */
+    constructor(message: string, options: TooManyNestedObjectsErrorOptions);
+}
+
+type EngineSessionErrorOptions = DaggerSDKErrorOptions;
+/**
+ * This error is thrown if the EngineSession does not manage to parse the required port successfully because a EOF is read before any valid port.
+ * This usually happens if no connection can be established.
+ */
+declare class EngineSessionError extends DaggerSDKError {
+    name: "EngineSessionError";
+    code: "D105";
+    /**
+     * @hidden
+     */
+    constructor(message: string, options?: EngineSessionErrorOptions);
+}
+
+interface EngineSessionConnectionTimeoutErrorOptions extends DaggerSDKErrorOptions {
+    timeOutDuration: number;
+}
+/**
+ * This error is thrown if the EngineSession does not manage to parse the required port successfully because the sessions connection timed out.
+ */
+declare class EngineSessionConnectionTimeoutError extends DaggerSDKError {
+    name: "EngineSessionConnectionTimeoutError";
+    code: "D104";
+    /**
+     * The duration until the timeout occurred in ms.
+     */
+    timeOutDuration: number;
+    /**
+     * @hidden
+     */
+    constructor(message: string, options: EngineSessionConnectionTimeoutErrorOptions);
+}
+
+/**
+ * This error is thrown when the compute function isn't awaited.
+ */
+declare class NotAwaitedRequestError extends DaggerSDKError {
+    name: "NotAwaitedRequestError";
+    code: "D108";
+    /**
+     * @hidden
+     */
+    constructor(message: string, options?: DaggerSDKErrorOptions);
+}
+
+declare class FunctionNotFound extends DaggerSDKError {
+    name: "ExecError";
+    code: "D109";
+    constructor(message: string, options?: DaggerSDKErrorOptions);
+}
+
+declare class IntrospectionError extends DaggerSDKError {
+    name: "IntrospectionError";
+    code: "D110";
+    constructor(message: string, options?: DaggerSDKErrorOptions);
+}
+
 /**
  * Wraps the GraphQL client to allow lazy initialization and setting
  * the GQL client of the global Dagger client instance (`dag`).
@@ -1996,12 +2282,26 @@ declare class Connection {
      */
     ensureServed(key: string, serve: () => Promise<void>): Promise<void>;
 }
+declare const globalConnection: Connection;
 
 type QueryTree = {
     operation: string;
     args?: Record<string, unknown>;
     inlineType?: string;
 };
+type Metadata = {
+    [key: string]: {
+        is_enum?: boolean;
+        value_to_name?: (value: any) => string;
+    };
+};
+/**
+ * Convert querytree into a Graphql query then compute it
+ * @param q | QueryTree[]
+ * @param client | GraphQLClient
+ * @returns
+ */
+declare function computeQuery<T>(q: QueryTree[], client: GraphQLClient): Promise<T>;
 
 /**
  * A module a generated client serves into the session before its first query.
@@ -2054,10 +2354,95 @@ declare class BaseClient {
 }
 
 /**
+ * ConnectOpts defines option used to connect to an engine.
+ */
+interface ConnectOpts {
+    /**
+     * Use to overwrite Dagger workdir
+     * @defaultValue process.cwd()
+     */
+    Workdir?: string;
+    /**
+     * Opt into loading workspace modules for this connection.
+     * By default, only the core API is exposed.
+     */
+    LoadWorkspaceModules?: boolean;
+    /**
+       * Enable logs output
+       * @example
+       * LogOutput
+       * ```ts
+       * connect(async (client: Client) => {
+      const source = await client.host().workdir().id()
+      ...
+      }, {LogOutput: process.stdout})
+       ```
+       */
+    LogOutput?: Writable;
+}
+
+/**
+ * withSession establishes a Dagger session, points the global client at it for
+ * the duration of `fct`, and tears it down again.
+ *
+ * This is the session layer's whole job: no tracing, no bindings. `connection`
+ * is this plus the tracer's lifetime, and it lives above both.
+ */
+declare function withSession(fct: () => Promise<void>, cfg?: ConnectOpts): Promise<void>;
+
+/**
+ * Execute the callback with a GraphQL client connected to the Dagger engine.
+ * It automatically provisions the engine if needed.
+ */
+declare function withGQLClient<T>(connectOpts: ConnectOpts, cb: (gqlClient: GraphQLClient) => Promise<T>): Promise<T>;
+
+/**
+ * Hold a process-wide singleton on `globalThis` rather than in module scope.
+ *
+ * Module scope is not process scope. Once the SDK is several packages, a
+ * resolver is free to install two copies of the session package — conflicting
+ * ranges, a failed hoist, an `npm link` — and each copy evaluates its own
+ * module-level `new`. The symptom is silent and points nowhere near
+ * node_modules: decorators register into one registry while the dispatcher
+ * reads another, or `connect()` populates a connection `dag` cannot see.
+ *
+ * `Symbol.for` resolves through the cross-realm symbol registry, so duplicate
+ * copies of this very file still agree on the slot and share one instance.
+ *
+ * The first copy to evaluate wins, which means the shape stored here is a
+ * compatibility surface between versions that may run side by side: only ever
+ * add to it.
+ */
+declare function shared<T>(key: string, create: () => T): T;
+
+/**
  * Declare a number as float in the Dagger API.
  */
 type float = number;
 
+/**
+ * How acronyms and terms are written where a word starts with a capital.
+ */
+declare enum AcronymStyle {
+    /**
+     * HttpClient, Ipv6Address, GitHubRepo
+     */
+    Capitalized = "CAPITALIZED",
+    /**
+     * HTTPClient, IPv6Address, GitHubRepo
+     */
+    Uppercase = "UPPERCASE"
+}
+/**
+ * Utility function to convert a AcronymStyle value to its name so
+ * it can be uses as argument to call a exposed function.
+ */
+declare function AcronymStyleValueToName(value: AcronymStyle): string;
+/**
+ * Utility function to convert a AcronymStyle name to its value so
+ * it can be properly used inside the module runtime.
+ */
+declare function AcronymStyleNameToValue(name: string): AcronymStyle;
 type AddressContainerOpts = {
     /**
      * Resolve the address's image tag live, ignoring the workspace lockfile: neither read a pinned value nor record one.
@@ -2196,7 +2581,7 @@ declare function AgentStateValueToName(value: AgentState): string;
  * it can be properly used inside the module runtime.
  */
 declare function AgentStateNameToValue(name: string): AgentState;
-type ArtifactUriOpts = {
+type ArtifactURIOpts = {
     /**
      * Prefix the workspace's Git address and commit: dag://<workspace>@<commit>:<path>. Fails if the artifact has no workspace, or its workspace has no Git address.
      */
@@ -2269,20 +2654,6 @@ type ArtifactsPathDefinitionsOpts = {
      */
     dimension?: string;
 };
-type ArtifactsValuesOpts = {
-    /**
-     * Cancel remaining work after the first failure.
-     */
-    failFast?: boolean;
-    /**
-     * Field arguments applied to each artifact, as a JSON object.
-     */
-    arguments?: JSON;
-    /**
-     * Evaluate at most this many artifacts at once on this engine; the rest wait. Checks that scale out to cloud engines are not counted. 0 means no limit.
-     */
-    maxConcurrency?: number;
-};
 type BuildArg = {
     /**
      * The build argument name.
@@ -2326,6 +2697,45 @@ declare function CacheSharingModeValueToName(value: CacheSharingMode): string;
  * it can be properly used inside the module runtime.
  */
 declare function CacheSharingModeNameToValue(name: string): CacheSharingMode;
+/**
+ * A convention for joining words into an identifier.
+ */
+declare enum Casing {
+    /**
+     * httpClient
+     */
+    Camel = "CAMEL",
+    /**
+     * httpclient (output only: drops word boundaries)
+     */
+    Flat = "FLAT",
+    /**
+     * http-client
+     */
+    Kebab = "KEBAB",
+    /**
+     * HTTPClient
+     */
+    Pascal = "PASCAL",
+    /**
+     * HTTP_CLIENT
+     */
+    ScreamingSnake = "SCREAMING_SNAKE",
+    /**
+     * http_client
+     */
+    Snake = "SNAKE"
+}
+/**
+ * Utility function to convert a Casing value to its name so
+ * it can be uses as argument to call a exposed function.
+ */
+declare function CasingValueToName(value: Casing): string;
+/**
+ * Utility function to convert a Casing name to its value so
+ * it can be properly used inside the module runtime.
+ */
+declare function CasingNameToValue(name: string): Casing;
 type ChangesetFilterOpts = {
     /**
      * Only include changes at paths matching these patterns. Empty includes all paths.
@@ -2467,12 +2877,22 @@ type ContainerAsTarballOpts = {
      * Defaults to OCI, which is largely compatible with most recent container runtimes, but Docker may be needed for older runtimes without OCI support.
      */
     mediaTypes?: ImageMediaTypes;
+    /**
+     * Clamp the image's timestamps to this time, so that rebuilding unchanged files produces identical layers.
+     *
+     * Formatted in seconds following Unix epoch (e.g., 1672531199). File timestamps in every layer and the image's creation times that are later than this are set to it, as with BuildKit's rewrite-timestamp and SOURCE_DATE_EPOCH. Every layer is rewritten, so this costs time on each export.
+     */
+    sourceDateEpoch?: number;
 };
 type ContainerDirectoryOpts = {
     /**
      * Replace "${VAR}" or "$VAR" in the value of path according to the current environment variables defined in the container (e.g. "/$VAR/foo").
      */
     expand?: boolean;
+    /**
+     * Repair symlinks that directory selection would break. Resolve targets across the root filesystem and directory or file mounts. Preserve working relative links and links that already have no target. Cache, volume, tmpfs, secret, and socket mounts cause an error if selection, a resolved link, or mount target resolution needs their contents.
+     */
+    resolveBrokenSymlinks?: boolean;
 };
 type ContainerExistsOpts = {
     /**
@@ -2511,6 +2931,12 @@ type ContainerExportOpts = {
      * Replace "${VAR}" or "$VAR" in the value of path according to the current environment variables defined in the container (e.g. "/$VAR/foo").
      */
     expand?: boolean;
+    /**
+     * Clamp the image's timestamps to this time, so that rebuilding unchanged files produces identical layers.
+     *
+     * Formatted in seconds following Unix epoch (e.g., 1672531199). File timestamps in every layer and the image's creation times that are later than this are set to it, as with BuildKit's rewrite-timestamp and SOURCE_DATE_EPOCH. Every layer is rewritten, so this costs time on each export.
+     */
+    sourceDateEpoch?: number;
 };
 type ContainerExportImageOpts = {
     /**
@@ -2531,6 +2957,12 @@ type ContainerExportImageOpts = {
      * Defaults to OCI, which is largely compatible with most recent container runtimes, but Docker may be needed for older runtimes without OCI support.
      */
     mediaTypes?: ImageMediaTypes;
+    /**
+     * Clamp the image's timestamps to this time, so that rebuilding unchanged files produces identical layers.
+     *
+     * Formatted in seconds following Unix epoch (e.g., 1672531199). File timestamps in every layer and the image's creation times that are later than this are set to it, as with BuildKit's rewrite-timestamp and SOURCE_DATE_EPOCH. Every layer is rewritten, so this costs time on each export.
+     */
+    sourceDateEpoch?: number;
 };
 type ContainerFileOpts = {
     /**
@@ -2558,7 +2990,7 @@ type ContainerFromOpts = {
     /**
      * Allow HTTPS registry communication without verifying the server certificate.
      */
-    insecureSkipTLSVerify?: boolean;
+    insecureSkipTlsVerify?: boolean;
     /**
      * Ignore the workspace lockfile for this lookup.
      */
@@ -2628,7 +3060,13 @@ type ContainerPublishOpts = {
     /**
      * Allow HTTPS registry communication without verifying the server certificate.
      */
-    insecureSkipTLSVerify?: boolean;
+    insecureSkipTlsVerify?: boolean;
+    /**
+     * Clamp the image's timestamps to this time, so that rebuilding unchanged files produces identical layers.
+     *
+     * Formatted in seconds following Unix epoch (e.g., 1672531199). File timestamps in every layer and the image's creation times that are later than this are set to it, as with BuildKit's rewrite-timestamp and SOURCE_DATE_EPOCH. Every layer is rewritten, so this costs time on each export.
+     */
+    sourceDateEpoch?: number;
 };
 type ContainerShellOpts = {
     /**
@@ -2852,6 +3290,14 @@ type ContainerWithExecOpts = {
      * Only use this if you specifically need the command to be pid 1 in the container. Otherwise it may result in unexpected behavior. If you're not sure, you don't need this.
      */
     noInit?: boolean;
+    /**
+     * Let the command, and the processes it starts, use the Linux kernel's transparent huge pages. Large-memory programs such as compilers can run faster with them, at some cost in memory.
+     *
+     * Without this, a command gets huge pages only for memory its own program asks huge pages for, as on a host set to "madvise". That only matters on hosts with Linux 6.18 or later whose transparent huge pages are set to "always" (/sys/kernel/mm/transparent_hugepage/enabled, or a size under /sys/kernel/mm/transparent_hugepage/hugepages-*). With the usual default settings, this changes nothing. On older kernels, commands get what the host's settings give them, whether they set this or not.
+     *
+     * It isn't part of the exec's cache key: an exec that differs from a cached one only in this setting reuses the cached result, whichever setting produced it.
+     */
+    transparentHugePages?: boolean;
 };
 type ContainerWithExposedPortOpts = {
     /**
@@ -2982,6 +3428,12 @@ type ContainerWithMountedFileOpts = {
      * Mount the file read-only.
      */
     readOnly?: boolean;
+};
+type ContainerWithMountedFilesOpts = {
+    /**
+     * Replace "${VAR}" or "$VAR" in the value of path according to the current environment variables defined in the container (e.g. "/$VAR/lib").
+     */
+    expand?: boolean;
 };
 type ContainerWithMountedSecretOpts = {
     /**
@@ -3223,6 +3675,12 @@ type DirectoryAsWorkspaceOpts = {
      * Current working directory inside the workspace root. Defaults to the workspace root.
      */
     cwd?: string;
+};
+type DirectoryDirectoryOpts = {
+    /**
+     * Repair symlinks that directory selection would break. Copy targets from this directory into the result. Preserve working relative links and links that already have no target.
+     */
+    resolveBrokenSymlinks?: boolean;
 };
 type DirectoryDockerBuildOpts = {
     /**
@@ -3544,6 +4002,26 @@ type FileExportOpts = {
      */
     allowParentDirPath?: boolean;
 };
+type FileExtractOpts = {
+    /**
+     * Remove this many leading elements from each entry's path, as tar --strip-components does.
+     *
+     * Entries with no more elements than this are skipped.
+     */
+    stripComponents?: number;
+    /**
+     * If set, only entries matching one of these glob patterns, or in a directory that does, are extracted (e.g., ["src/", "*.go"]).
+     *
+     * Patterns match entry paths after stripComponents is applied.
+     */
+    include?: string[];
+    /**
+     * If set, entries matching one of these glob patterns, or in a directory that does, are not extracted (e.g., ["**\/testdata", "**\/*_test.go"]).
+     *
+     * Patterns match entry paths after stripComponents is applied.
+     */
+    exclude?: string[];
+};
 type FileSearchOpts = {
     /**
      * Interpret the pattern as a literal string instead of a regular expression.
@@ -3579,6 +4057,12 @@ type FileSearchOpts = {
     limit?: number;
     paths?: string[];
     globs?: string[];
+};
+type FileSyncOpts = {
+    /**
+     * Also key the file by its content, so that what consumes it is cached across any two recipes that produce the same file. This hashes the file unless it already has a content key.
+     */
+    keyByContent?: boolean;
 };
 type FileWithReplacedOpts = {
     /**
@@ -3676,9 +4160,9 @@ type FunctionWithDeprecatedOpts = {
  * The behavior configured for function result caching.
  */
 declare enum FunctionCachePolicy {
-    Default = "Default",
-    Never = "Never",
-    PerSession = "PerSession"
+    Default = "DEFAULT",
+    Never = "NEVER",
+    PerSession = "PER_SESSION"
 }
 /**
  * Utility function to convert a FunctionCachePolicy value to its name so
@@ -3789,7 +4273,7 @@ type GitRefPushOpts = {
     /**
      * Optional lease: a full lowercase object ID allows replacement only if the remote ref still has that value. Checked even for up-to-date pushes. Empty or omitted uses normal non-force rules, creating the ref if it does not exist.
      */
-    expectedRemoteSHA?: string;
+    expectedRemoteSha?: string;
 };
 type GitRefTreeOpts = {
     /**
@@ -3954,15 +4438,47 @@ type HostTunnelOpts = {
 type ID = string & {
     __ID: never;
 };
+type IdentifierFormatOpts = {
+    /**
+     * How to write acronyms and terms where a word starts with a capital.
+     */
+    acronyms?: AcronymStyle;
+};
+/**
+ * The kind of a word in an identifier.
+ */
+declare enum IdentifierWordKind {
+    /**
+     * An acronym, from the dictionary or a run of capitals.
+     */
+    Acronym = "ACRONYM",
+    /**
+     * A dictionary term with a fixed mixed-case spelling (GitHub, IPv6).
+     */
+    Term = "TERM",
+    /**
+     * An ordinary word.
+     */
+    Word = "WORD"
+}
+/**
+ * Utility function to convert a IdentifierWordKind value to its name so
+ * it can be uses as argument to call a exposed function.
+ */
+declare function IdentifierWordKindValueToName(value: IdentifierWordKind): string;
+/**
+ * Utility function to convert a IdentifierWordKind name to its value so
+ * it can be properly used inside the module runtime.
+ */
+declare function IdentifierWordKindNameToValue(name: string): IdentifierWordKind;
 /**
  * Compression algorithm to use for image layers.
  */
 declare enum ImageLayerCompression {
-    EStarGz = "EStarGZ",
-    Estargz = "EStarGZ",
-    Gzip = "Gzip",
-    Uncompressed = "Uncompressed",
-    Zstd = "Zstd"
+    Estargz = "ESTARGZ",
+    Gzip = "GZIP",
+    Uncompressed = "UNCOMPRESSED",
+    Zstd = "ZSTD"
 }
 /**
  * Utility function to convert a ImageLayerCompression value to its name so
@@ -3978,10 +4494,8 @@ declare function ImageLayerCompressionNameToValue(name: string): ImageLayerCompr
  * Mediatypes to use in published or exported image metadata.
  */
 declare enum ImageMediaTypes {
-    Docker = "DockerMediaTypes",
-    DockerMediaTypes = "DockerMediaTypes",
-    Oci = "OCIMediaTypes",
-    OciMediaTypes = "OCIMediaTypes"
+    Docker = "DOCKER",
+    OCI = "OCI"
 }
 /**
  * Utility function to convert a ImageMediaTypes value to its name so
@@ -4026,6 +4540,10 @@ type LLMLoopOpts = {
     maxTokens?: number;
 };
 type LLMSpawnOpts = {
+    /**
+     * Expertise to compose into the new agent's conversation. Agent arguments receive the new agent, which cannot be used until composition completes; if composition fails, the agent is left STOPPED.
+     */
+    expertise?: Expertise[];
     /**
      * Display label for the agent — telemetry and error messages; carries no identity. Defaults to a short name derived from the conversation.
      */
@@ -4292,9 +4810,25 @@ type ModuleServeOpts = {
      */
     includeDependencies?: boolean;
     /**
-     * Install the module as the entrypoint, promoting its main-object methods onto the Query root
+     * Install the module as the workspace main, promoting its main-object methods onto the Query root
+     */
+    main?: boolean;
+    /**
+     * Compatibility alias for main.
+     *
+     * @deprecated Use main.
      */
     entrypoint?: boolean;
+};
+type ModuleSourceClientSchemaIntrospectionJSONOpts = {
+    /**
+     * The engine version of the client the schema is generated for, e.g. the engineVersion of the module that depends on this one: core is described as that client sees it, capped at this engine's version.
+     *
+     * This module is still loaded at the engine version it declares, and so named by its own naming rules, as the engine serves it to such a client. Defaults to this module's own engine version.
+     *
+     * Use this rather than withEngineVersion, which makes this module declare another version and so changes its names.
+     */
+    clientVersion?: string;
 };
 /**
  * Experimental features of a module
@@ -4336,12 +4870,24 @@ declare function ModuleSourceKindValueToName(value: ModuleSourceKind): string;
  * it can be properly used inside the module runtime.
  */
 declare function ModuleSourceKindNameToValue(name: string): ModuleSourceKind;
+type NamingFormatIdentifiersOpts = {
+    /**
+     * How to write acronyms and terms where a word starts with a capital.
+     */
+    acronyms?: AcronymStyle;
+};
+type NamingModuleOpts = {
+    /**
+     * The module's original name, when it's loaded under another (as a dependency alias): its main object and namespaced type names are spelled after it. Defaults to name.
+     */
+    originalName?: string;
+};
 /**
  * Transport layer network protocol associated to a port.
  */
 declare enum NetworkProtocol {
-    Tcp = "TCP",
-    Udp = "UDP"
+    TCP = "TCP",
+    UDP = "UDP"
 }
 /**
  * Utility function to convert a NetworkProtocol value to its name so
@@ -4444,7 +4990,7 @@ type ClientCurrentTypeDefsOpts = {
      */
     returnAllTypes?: boolean;
     /**
-     * Strip core API functions from the Query type, leaving only module-sourced functions (constructors, entrypoint proxies, etc.).
+     * Strip core API functions from the Query type, leaving only module-sourced functions (constructors, workspace main proxies, etc.).
      *
      * Core types (Container, Directory, etc.) are kept so return types and method chaining still work.
      */
@@ -4502,7 +5048,7 @@ type ClientGitOpts = {
      */
     experimentalServiceHost?: Service;
 };
-type ClientHttpOpts = {
+type ClientHTTPOpts = {
     /**
      * File name to use for the file. Defaults to the last part of the URL.
      */
@@ -4556,6 +5102,12 @@ type ClientModuleSourceOpts = {
      */
     requireKind?: ModuleSourceKind;
 };
+type ClientNamingOpts = {
+    /**
+     * The engine version to answer for, e.g. the engine version a module declares. Defaults to the caller's. Normalized as a module's is: a version past the engine's is capped at the engine's own.
+     */
+    version?: string;
+};
 type ClientSecretOpts = {
     /**
      * If set, the given string will be used as the cache key for this secret. This means that any secrets with the same cache key will be considered equivalent in terms of cache lookups, even if they have different URIs or plaintext values.
@@ -4572,7 +5124,7 @@ type ClientServeModuleOpts = {
      */
     refPin?: string;
 };
-type ClientSshfsVolumeOpts = {
+type ClientSSHFSVolumeOpts = {
     /**
      * known_hosts material used to verify the remote host key. Required unless insecureSkipHostKeyCheck is true.
      */
@@ -4589,13 +5141,17 @@ type ClientSshfsVolumeOpts = {
      * Service to use as the SSHFS network endpoint while verifying the original host key.
      */
     experimentalServiceHost?: Service;
+    /**
+     * Resolve symlinks on the remote host, so they appear as the files and directories they point to. Without it, absolute symlinks and symlinks containing ".." can't be read. With it, creating a symlink in the volume fails.
+     */
+    followSymlinks?: boolean;
 };
 /**
  * Transport protocol to use for registry operations.
  */
 declare enum RegistryProtocol {
-    Http = "HTTP",
-    Https = "HTTPS"
+    HTTP = "HTTP",
+    HTTPS = "HTTPS"
 }
 /**
  * Utility function to convert a RegistryProtocol value to its name so
@@ -5074,7 +5630,13 @@ type WorkspaceWithInitModuleOpts = {
      */
     install?: boolean;
     /**
-     * Select this module as the entrypoint and install it. False prevents automatic selection. When omitted, select only if both path and name are omitted and the module is installed.
+     * Select this module as the workspace main and install it. False prevents automatic selection. When omitted, select only if both path and name are omitted and the module is installed.
+     */
+    main?: boolean;
+    /**
+     * Compatibility alias for main.
+     *
+     * @deprecated Use main.
      */
     entrypoint?: boolean;
     /**
@@ -5110,7 +5672,7 @@ type WorkspaceWithResetOpts = {
      */
     hard?: boolean;
 };
-type WorkspaceWithSdkOpts = {
+type WorkspaceWithSDKOpts = {
     /**
      * Override name for the installed SDK entry.
      */
@@ -5182,7 +5744,7 @@ type WorkspaceWithoutModuleOpts = {
      */
     here?: boolean;
 };
-type WorkspaceWithoutSdkOpts = {
+type WorkspaceWithoutSDKOpts = {
     /**
      * Write to the workspace config directory at the workspace cwd.
      */
@@ -5403,6 +5965,11 @@ declare class Agent extends BaseClient {
      */
     notify: (subscriber: Agent, opts?: AgentNotifyOpts) => Promise<Agent>;
     /**
+     * The agent that spawned this agent, or null for a root agent.
+     * @experimental
+     */
+    parent: () => Promise<Agent | null>;
+    /**
      * Stop draining the mailbox once the in-flight step completes, or immediately with interrupt.
      *
      * Pause takes priority over pending work: a mid-turn pause suspends the turn, which resume continues. Messages sent while paused enqueue with QUEUED delivery until a resume.
@@ -5572,7 +6139,7 @@ declare class Artifact extends BaseClient {
      */
     moduleName: () => Promise<string>;
     /**
-     * Ordered, literal fields to follow. Entrypoint targets use their shorthand.
+     * Ordered, literal fields to follow. Workspace main targets use their shorthand.
      */
     path: () => Promise<string[]>;
     /**
@@ -5581,12 +6148,16 @@ declare class Artifact extends BaseClient {
      * @param opts.dimensionKeys Include the dimension keys as a query. Without them, the address is a path selector.
      * @param opts.typeAssertion Include the artifact type in the scheme: dag+container://.
      */
-    uri: (opts?: ArtifactUriOpts) => Promise<string>;
+    uri: (opts?: ArtifactURIOpts) => Promise<string>;
     /**
      * Evaluate the target in the workspace that supplied this artifact.
      * @param opts.arguments Field arguments as a JSON object.
      */
     value: (opts?: ArtifactValueOpts) => Node;
+    /**
+     * The workspace this artifact was discovered in; its address is relative to it. Null for an artifact without a workspace, such as one of an LLM's bound tool objects (see LLM.artifacts).
+     */
+    workspace: () => Promise<Workspace | null>;
 }
 declare class ArtifactDimension extends BaseClient {
     private readonly _id?;
@@ -5698,31 +6269,8 @@ declare class ArtifactPath extends BaseClient {
      */
     uri: () => Promise<string>;
 }
-declare class ArtifactResult extends BaseClient {
-    private readonly _id?;
-    /**
-     * Constructor is used for internal usage only, do not create object from it.
-     */
-    constructor(ctx?: Context, _id?: ID);
-    /**
-     * A unique identifier for this ArtifactResult.
-     */
-    id: () => Promise<ID>;
-    /**
-     * The artifact that was evaluated.
-     */
-    artifact: () => Artifact;
-    /**
-     * The evaluation failure, if any.
-     */
-    error: () => Promise<Error$1 | null>;
-    /**
-     * The evaluated value, or null when evaluation failed.
-     */
-    value: () => Promise<Node | null>;
-}
 /**
- * An immutable selection of workspace artifacts. Listed types, dimensions, and keys use OR; chained filters use AND. Empty alternatives and unknown names match nothing. Filters never change addresses or dimension identifiers.
+ * A selection of workspace artifacts and their immutable collection view. Collection key filters replace collection references with subsets. Static filters change only membership. Listed types, dimensions, and keys use OR; chained filters use AND. Empty alternatives match nothing; unknown names match nothing but module load failures. Filters never change addresses or dimension identifiers. Module keys match a module's configured or kebab-case name. A module that failed to load has no schema, so its load failure stands in for whatever it would hold: a filter keeps it when the module could hold something the filter selects, and an exclusion drops it only by its own address, such as <module>/** or ?module=<module>.
  */
 declare class Artifacts extends BaseClient {
     private readonly _id?;
@@ -5736,23 +6284,23 @@ declare class Artifacts extends BaseClient {
      */
     id: () => Promise<ID>;
     /**
-     * Convert the selection to Changesets. Fail if any artifact is not a Changeset. Does not apply command filters.
+     * Convert the selection to Changesets. Fail if any artifact is not a Changeset; a module load failure fails with its load error. Does not apply command filters.
      */
     asChangesets: () => Promise<Changeset[]>;
     /**
-     * Convert the selection to Checks. Fail if any artifact is not a Check. Does not apply command filters or run the checks.
+     * Convert the selection to Checks. Fail if any artifact is not a Check. A module load failure is a Check that fails with its load error. Does not apply command filters or run the checks.
      */
     asChecks: () => Promise<Check[]>;
     /**
-     * Convert the selection to expertise without running the functions. Fail if any artifact is not a source of expertise.
+     * Convert the selection to expertise without running the functions. Each must take one LLM! argument and return LLM!; any other arguments must be optional or auto-filled. Agent arguments receive the agent that owns the conversation. A module load failure fails with its load error.
      */
     asExpertise: () => Promise<Expertise[]>;
     /**
-     * Convert the selection to Generators without running them. Fail if any artifact is not a Generator.
+     * Convert the selection to Generators without running them. Fail if any artifact is not a Generator. Module load failures are skipped: generating can repair them.
      */
     asGenerators: () => Promise<Generator[]>;
     /**
-     * Convert the selection to Services. Fail if any artifact is not a Service. Does not apply command filters or start the services.
+     * Convert the selection to Services. Fail if any artifact is not a Service; a module load failure fails with its load error. Does not apply command filters or start the services.
      */
     asServices: () => Promise<Service[]>;
     /**
@@ -5772,7 +6320,7 @@ declare class Artifacts extends BaseClient {
      */
     dimensions: () => Promise<string[]>;
     /**
-     * Keep artifacts with any listed key in this dimension.
+     * Keep artifacts with any listed key in this dimension. Replace collection references with matching subsets. Skip absent keys and leave the source view unchanged.
      */
     filterDimensionKeys: (dimension: string, keys: string[]) => Artifacts;
     /**
@@ -5799,7 +6347,7 @@ declare class Artifacts extends BaseClient {
      */
     filterPath: (path: string[]) => Artifacts;
     /**
-     * Keep paths that match a glob pattern. A literal path matches exactly. Both module-qualified and entrypoint paths match.
+     * Keep paths that match a glob pattern. A literal path matches exactly. Both module-qualified and workspace main paths match.
      */
     filterPathPattern: (pattern: string) => Artifacts;
     /**
@@ -5811,11 +6359,13 @@ declare class Artifacts extends BaseClient {
      * Apply a DAG address as one filter: the chain of path, type, and dimension-key filters it encodes.
      *
      * The scheme is optional. The path may be a pattern; an empty path selects all artifacts.
+     *
+     * A module that failed to load keeps its load failure when the module could hold what the address selects, as with every filter (see Artifacts).
      * @param uri A DAG address: [dag[+<type>]://][<path>][?<dimension>=<key>&...]
      */
     filterUri: (uri: string) => Artifacts;
     /**
-     * Enumerate complete artifacts without evaluating their values.
+     * List artifact descriptions with their collection view. Discover collection keys without evaluating leaf values.
      */
     items: () => Promise<Artifact[]>;
     /**
@@ -5842,18 +6392,7 @@ declare class Artifacts extends BaseClient {
      */
     uri: () => Promise<string>;
     /**
-     * Evaluate the selection in parallel, retaining each result and error.
-     * @param opts.failFast Cancel remaining work after the first failure.
-     * @param opts.arguments Field arguments applied to each artifact, as a JSON object.
-     * @param opts.maxConcurrency Evaluate at most this many artifacts at once on this engine; the rest wait. Checks that scale out to cloud engines are not counted. 0 means no limit.
-     */
-    values: (opts?: ArtifactsValuesOpts) => Promise<ArtifactResult[]>;
-    /**
-     * Combine two selections, keeping each workspace address once. Different addresses remain distinct even if they return the same object.
-     */
-    withArtifacts: (artifacts: Artifacts) => Artifacts;
-    /**
-     * Remove artifacts selected by a DAG address.
+     * Remove artifacts selected by a DAG address. Retain the collection view.
      */
     withoutUri: (uri: string) => Artifacts;
     /**
@@ -6032,11 +6571,11 @@ declare class ClientFilesyncMirror extends BaseClient {
  */
 declare class Cloud extends BaseClient {
     private readonly _id?;
-    private readonly _traceURL?;
+    private readonly _traceUrl?;
     /**
      * Constructor is used for internal usage only, do not create object from it.
      */
-    constructor(ctx?: Context, _id?: ID, _traceURL?: string);
+    constructor(ctx?: Context, _id?: ID, _traceUrl?: string);
     /**
      * A unique identifier for this Cloud.
      */
@@ -6044,7 +6583,7 @@ declare class Cloud extends BaseClient {
     /**
      * The trace URL for the current session
      */
-    traceURL: () => Promise<string>;
+    traceUrl: () => Promise<string>;
 }
 declare class CollectionDelta extends BaseClient {
     private readonly _id?;
@@ -6075,10 +6614,6 @@ declare class CollectionTypeDef extends BaseClient {
      * A unique identifier for this CollectionTypeDef.
      */
     id: () => Promise<ID>;
-    /**
-     * The type of batch operations, or null when there are none.
-     */
-    batchType: () => Promise<TypeDef | null>;
     /**
      * The type of collection keys.
      */
@@ -6186,6 +6721,9 @@ declare class Container extends BaseClient {
      * @param opts.mediaTypes Use the specified media types for the image's layers.
      *
      * Defaults to OCI, which is largely compatible with most recent container runtimes, but Docker may be needed for older runtimes without OCI support.
+     * @param opts.sourceDateEpoch Clamp the image's timestamps to this time, so that rebuilding unchanged files produces identical layers.
+     *
+     * Formatted in seconds following Unix epoch (e.g., 1672531199). File timestamps in every layer and the image's creation times that are later than this are set to it, as with BuildKit's rewrite-timestamp and SOURCE_DATE_EPOCH. Every layer is rewritten, so this costs time on each export.
      */
     asTarball: (opts?: ContainerAsTarballOpts) => File;
     /**
@@ -6204,6 +6742,7 @@ declare class Container extends BaseClient {
      * Mounts are included.
      * @param path The path of the directory to retrieve (e.g., "./src").
      * @param opts.expand Replace "${VAR}" or "$VAR" in the value of path according to the current environment variables defined in the container (e.g. "/$VAR/foo").
+     * @param opts.resolveBrokenSymlinks Repair symlinks that directory selection would break. Resolve targets across the root filesystem and directory or file mounts. Preserve working relative links and links that already have no target. Cache, volume, tmpfs, secret, and socket mounts cause an error if selection, a resolved link, or mount target resolution needs their contents.
      */
     directory: (path: string, opts?: ContainerDirectoryOpts) => Directory;
     /**
@@ -6241,17 +6780,17 @@ declare class Container extends BaseClient {
      * Configures all available GPUs on the host to be accessible to this container.
      *
      * This currently works for Nvidia devices only.
-     * @deprecated Use "withGPU" instead.
+     * @deprecated Use "withGpu" instead.
      */
-    experimentalWithAllGPUs: () => Container;
+    experimentalWithAllGpus: () => Container;
     /**
      * Configures the provided list of devices to be accessible to this container.
      *
      * This currently works for Nvidia devices only.
      * @param devices List of devices to be accessible to this container.
-     * @deprecated Use "withGPU" instead, which exposes all GPUs available on the host.
+     * @deprecated Use "withGpu" instead, which exposes all GPUs available on the host.
      */
-    experimentalWithGPU: (devices: string[]) => Container;
+    experimentalWithGpu: (devices: string[]) => Container;
     /**
      * Writes the container as an OCI tarball to the destination file path on the host.
      *
@@ -6269,6 +6808,9 @@ declare class Container extends BaseClient {
      *
      * Defaults to OCI, which is largely compatible with most recent container runtimes, but Docker may be needed for older runtimes without OCI support.
      * @param opts.expand Replace "${VAR}" or "$VAR" in the value of path according to the current environment variables defined in the container (e.g. "/$VAR/foo").
+     * @param opts.sourceDateEpoch Clamp the image's timestamps to this time, so that rebuilding unchanged files produces identical layers.
+     *
+     * Formatted in seconds following Unix epoch (e.g., 1672531199). File timestamps in every layer and the image's creation times that are later than this are set to it, as with BuildKit's rewrite-timestamp and SOURCE_DATE_EPOCH. Every layer is rewritten, so this costs time on each export.
      */
     export: (path: string, opts?: ContainerExportOpts) => Promise<string>;
     /**
@@ -6283,6 +6825,9 @@ declare class Container extends BaseClient {
      * @param opts.mediaTypes Use the specified media types for the exported image's layers.
      *
      * Defaults to OCI, which is largely compatible with most recent container runtimes, but Docker may be needed for older runtimes without OCI support.
+     * @param opts.sourceDateEpoch Clamp the image's timestamps to this time, so that rebuilding unchanged files produces identical layers.
+     *
+     * Formatted in seconds following Unix epoch (e.g., 1672531199). File timestamps in every layer and the image's creation times that are later than this are set to it, as with BuildKit's rewrite-timestamp and SOURCE_DATE_EPOCH. Every layer is rewritten, so this costs time on each export.
      */
     exportImage: (name: string, opts?: ContainerExportImageOpts) => Promise<void>;
     /**
@@ -6311,7 +6856,7 @@ declare class Container extends BaseClient {
      * @param opts.protocol Protocol to use for registry communication.
      *
      * Defaults to "HTTPS". Use "HTTP" only for plain HTTP registries.
-     * @param opts.insecureSkipTLSVerify Allow HTTPS registry communication without verifying the server certificate.
+     * @param opts.insecureSkipTlsVerify Allow HTTPS registry communication without verifying the server certificate.
      * @param opts.noLock Ignore the workspace lockfile for this lookup.
      */
     from: (address: string, opts?: ContainerFromOpts) => Container;
@@ -6381,7 +6926,10 @@ declare class Container extends BaseClient {
      * @param opts.protocol Protocol to use for registry communication.
      *
      * Defaults to "HTTPS". Use "HTTP" only for plain HTTP registries.
-     * @param opts.insecureSkipTLSVerify Allow HTTPS registry communication without verifying the server certificate.
+     * @param opts.insecureSkipTlsVerify Allow HTTPS registry communication without verifying the server certificate.
+     * @param opts.sourceDateEpoch Clamp the image's timestamps to this time, so that rebuilding unchanged files produces identical layers.
+     *
+     * Formatted in seconds following Unix epoch (e.g., 1672531199). File timestamps in every layer and the image's creation times that are later than this are set to it, as with BuildKit's rewrite-timestamp and SOURCE_DATE_EPOCH. Every layer is rewritten, so this costs time on each export.
      */
     publish: (address: string, opts?: ContainerPublishOpts) => Promise<string>;
     /**
@@ -6548,6 +7096,11 @@ declare class Container extends BaseClient {
      * @param opts.noInit Skip the automatic init process injected into containers by default.
      *
      * Only use this if you specifically need the command to be pid 1 in the container. Otherwise it may result in unexpected behavior. If you're not sure, you don't need this.
+     * @param opts.transparentHugePages Let the command, and the processes it starts, use the Linux kernel's transparent huge pages. Large-memory programs such as compilers can run faster with them, at some cost in memory.
+     *
+     * Without this, a command gets huge pages only for memory its own program asks huge pages for, as on a host set to "madvise". That only matters on hosts with Linux 6.18 or later whose transparent huge pages are set to "always" (/sys/kernel/mm/transparent_hugepage/enabled, or a size under /sys/kernel/mm/transparent_hugepage/hugepages-*). With the usual default settings, this changes nothing. On older kernels, commands get what the host's settings give them, whether they set this or not.
+     *
+     * It isn't part of the exec's cache key: an exec that differs from a cached one only in this setting reuses the cached result, whichever setting produced it.
      */
     withExec: (args: string[], opts?: ContainerWithExecOpts) => Container;
     /**
@@ -6597,7 +7150,7 @@ declare class Container extends BaseClient {
      *
      * This currently works with NVIDIA devices only, and requires the engine to run with GPU support enabled.
      */
-    withGPU: () => Container;
+    withGpu: () => Container;
     /**
      * Retrieves this container plus the given label.
      * @param name The name of the label (e.g., "org.opencontainers.artifact.created").
@@ -6649,6 +7202,15 @@ declare class Container extends BaseClient {
      * @param opts.readOnly Mount the file read-only.
      */
     withMountedFile: (path: string, source: File, opts?: ContainerWithMountedFileOpts) => Container;
+    /**
+     * Retrieves this container plus the given files mounted read-only in a directory at the given path.
+     *
+     * Each file appears under the base name of its path. The directory holds nothing else, and nothing can be written to it.
+     * @param path Location of the directory holding the files (e.g., "/work/lib").
+     * @param sources Identifiers of the files to mount. Two files with the same base name are an error.
+     * @param opts.expand Replace "${VAR}" or "$VAR" in the value of path according to the current environment variables defined in the container (e.g. "/$VAR/lib").
+     */
+    withMountedFiles: (path: string, sources: File[], opts?: ContainerWithMountedFilesOpts) => Container;
     /**
      * Retrieves this container plus a secret mounted into a file at the given path.
      * @param path Location of the secret file (e.g., "/tmp/secret.txt").
@@ -6917,6 +7479,13 @@ declare class CurrentModule extends BaseClient {
      */
     name: () => Promise<string>;
     /**
+     * The names the engine gives this module's own declarations: the same as its source's ModuleSource.naming, for module runtimes, which have no ModuleSource.
+     *
+     * It answers for the module under its own name (ModuleSource.moduleName), by the naming rules of the version the module is named by. A workspace or toolchain that loads the module under another name namespaces its types under that name instead, which this doesn't reflect.
+     * @experimental
+     */
+    naming: () => ModuleNaming;
+    /**
      * The directory containing the module's source code loaded into the engine (plus any generated code that may have been created).
      */
     source: () => Directory;
@@ -7045,8 +7614,9 @@ declare class Directory extends BaseClient {
     /**
      * Retrieves a directory at the given path.
      * @param path Location of the directory to retrieve. Example: "/src"
+     * @param opts.resolveBrokenSymlinks Repair symlinks that directory selection would break. Copy targets from this directory into the result. Preserve working relative links and links that already have no target.
      */
-    directory: (path: string) => Directory;
+    directory: (path: string, opts?: DirectoryDirectoryOpts) => Directory;
     /**
      * Use Dockerfile compatibility to build a container from this directory. Only use this function for Dockerfile compatibility. Otherwise use the native Container type directly, it is feature-complete and supports all Dockerfile features.
      * @param opts.dockerfile Path to the Dockerfile to use (e.g., "frontend.Dockerfile").
@@ -7217,6 +7787,15 @@ declare class Directory extends BaseClient {
      * @experimental
      */
     withPatchFile: (patch: File, opts?: DirectoryWithPatchFileOpts) => Directory;
+    /**
+     * Retrieves this directory, declared as made for the given platform.
+     *
+     * Declare a result whose contents are the same whichever platform made them, such as a Go package compiled for a platform by any platform's Go toolchain. An engine of another platform that makes the same directory for the same platform then finds this one, and the other way around.
+     *
+     * The contents are not checked: a declared result that depends on the platform it was made on can be found where it doesn't belong.
+     * @param platform The platform the directory's contents are for (e.g., "linux/arm64").
+     */
+    withPlatform: (platform: Platform) => Directory;
     /**
      * Return a snapshot with a symlink
      * @param target Location of the file or directory to link to (e.g., "/existing/file").
@@ -7626,7 +8205,7 @@ declare class ErrorValue extends BaseClient {
     value: () => Promise<JSON>;
 }
 /**
- * An agent function that can modify a conversation.
+ * A function that can modify a conversation.
  */
 declare class Expertise extends BaseClient {
     private readonly _id?;
@@ -7641,19 +8220,23 @@ declare class Expertise extends BaseClient {
      */
     id: () => Promise<ID>;
     /**
-     * The agent function's description.
+     * The artifact this expertise runs. Look it up again by URI to pick up module changes.
+     */
+    artifact: () => Artifact;
+    /**
+     * The function's description.
      */
     description: () => Promise<string>;
     /**
-     * The agent function's name.
+     * The function's name.
      */
     name: () => Promise<string>;
     /**
-     * The module that defines the agent function.
+     * The module that defines the function.
      */
     originalModule: () => Module_;
     /**
-     * The agent function's path within its module.
+     * The function's path within its module.
      */
     path: () => Promise<string[]>;
 }
@@ -7746,7 +8329,7 @@ declare class File extends BaseClient {
     /**
      * Parse the file contents as JSON.
      */
-    asJSON: () => JSONValue;
+    asJson: () => JSONValue;
     /**
      * Change the owner of the file recursively.
      * @param owner A user:group to set for the file.
@@ -7773,6 +8356,23 @@ declare class File extends BaseClient {
      * @param opts.allowParentDirPath If allowParentDirPath is true, the path argument can be a directory path, in which case the file will be created in that directory.
      */
     export: (path: string, opts?: FileExportOpts) => Promise<string>;
+    /**
+     * Extracts this archive file into a directory.
+     *
+     * The format is detected from the file's contents: zip, or tar, either uncompressed or compressed with gzip, bzip2, xz or zstd.
+     *
+     * An entry whose path would leave the directory is an error.
+     * @param opts.stripComponents Remove this many leading elements from each entry's path, as tar --strip-components does.
+     *
+     * Entries with no more elements than this are skipped.
+     * @param opts.include If set, only entries matching one of these glob patterns, or in a directory that does, are extracted (e.g., ["src/", "*.go"]).
+     *
+     * Patterns match entry paths after stripComponents is applied.
+     * @param opts.exclude If set, entries matching one of these glob patterns, or in a directory that does, are not extracted (e.g., ["**\/testdata", "**\/*_test.go"]).
+     *
+     * Patterns match entry paths after stripComponents is applied.
+     */
+    extract: (opts?: FileExtractOpts) => Directory;
     /**
      * Retrieves the name of the file.
      */
@@ -7802,8 +8402,9 @@ declare class File extends BaseClient {
     stat: () => Promise<Stat | null>;
     /**
      * Force evaluation in the engine.
+     * @param opts.keyByContent Also key the file by its content, so that what consumes it is cached across any two recipes that produce the same file. This hashes the file unless it already has a content key.
      */
-    sync: () => Promise<File>;
+    sync: (opts?: FileSyncOpts) => Promise<File>;
     /**
      * Retrieves this file with its name set to the given name.
      * @param name Name to set file to.
@@ -8098,11 +8699,11 @@ declare class GeneratedCode extends BaseClient {
     /**
      * Set the list of paths to mark generated in version control.
      */
-    withVCSGeneratedPaths: (paths: string[]) => GeneratedCode;
+    withVcsGeneratedPaths: (paths: string[]) => GeneratedCode;
     /**
      * Set the list of paths to ignore in version control.
      */
-    withVCSIgnoredPaths: (paths: string[]) => GeneratedCode;
+    withVcsIgnoredPaths: (paths: string[]) => GeneratedCode;
     /**
      * Call the provided function with current GeneratedCode.
      *
@@ -8168,7 +8769,7 @@ declare class GitBundle extends BaseClient {
     /**
      * Commits that must already exist wherever this bundle is applied.
      */
-    prerequisiteSHAs: () => Promise<string[]>;
+    prerequisiteShas: () => Promise<string[]>;
     /**
      * Refs advertised by the bundle and the object IDs they resolve to.
      */
@@ -8228,10 +8829,11 @@ declare class GitCommit extends BaseClient {
     private readonly _messageHeadline?;
     private readonly _sha?;
     private readonly _shortSha?;
+    private readonly _treeSha?;
     /**
      * Constructor is used for internal usage only, do not create object from it.
      */
-    constructor(ctx?: Context, _id?: ID, _authorEmail?: string, _authorName?: string, _authoredDate?: string, _committedDate?: string, _committerEmail?: string, _committerName?: string, _message?: string, _messageBody?: string, _messageHeadline?: string, _sha?: string, _shortSha?: string);
+    constructor(ctx?: Context, _id?: ID, _authorEmail?: string, _authorName?: string, _authoredDate?: string, _committedDate?: string, _committerEmail?: string, _committerName?: string, _message?: string, _messageBody?: string, _messageHeadline?: string, _sha?: string, _shortSha?: string, _treeSha?: string);
     /**
      * A unique identifier for this GitCommit.
      */
@@ -8308,6 +8910,12 @@ declare class GitCommit extends BaseClient {
      * @param opts.includeTags Set to true to populate tag refs in the local checkout .git.
      */
     tree: (opts?: GitCommitTreeOpts) => Directory;
+    /**
+     * The ID of the commit's Git tree object.
+     *
+     * Commits with identical trees have identical contents and file modes.
+     */
+    treeSha: () => Promise<string>;
 }
 /**
  * A receipt for a completed Git push. Reading or replaying the receipt does not push again.
@@ -8315,13 +8923,13 @@ declare class GitCommit extends BaseClient {
 declare class GitPushResult extends BaseClient {
     private readonly _id?;
     private readonly _disposition?;
-    private readonly _previousSHA?;
+    private readonly _previousSha?;
     private readonly _ref?;
     private readonly _sha?;
     /**
      * Constructor is used for internal usage only, do not create object from it.
      */
-    constructor(ctx?: Context, _id?: ID, _disposition?: GitPushDisposition, _previousSHA?: string, _ref?: string, _sha?: string);
+    constructor(ctx?: Context, _id?: ID, _disposition?: GitPushDisposition, _previousSha?: string, _ref?: string, _sha?: string);
     /**
      * A unique identifier for this GitPushResult.
      */
@@ -8333,7 +8941,7 @@ declare class GitPushResult extends BaseClient {
     /**
      * The previous remote object ID; empty when the ref was created.
      */
-    previousSHA: () => Promise<string>;
+    previousSha: () => Promise<string>;
     /**
      * The fully qualified remote ref.
      */
@@ -8349,14 +8957,14 @@ declare class GitPushResult extends BaseClient {
 declare class GitRef extends BaseClient {
     private readonly _id?;
     private readonly _commit?;
-    private readonly _commitSHA?;
+    private readonly _commitSha?;
     private readonly _contains?;
     private readonly _name?;
     private readonly _ref?;
     /**
      * Constructor is used for internal usage only, do not create object from it.
      */
-    constructor(ctx?: Context, _id?: ID, _commit?: string, _commitSHA?: string, _contains?: boolean, _name?: string, _ref?: string);
+    constructor(ctx?: Context, _id?: ID, _commit?: string, _commitSha?: string, _contains?: boolean, _name?: string, _ref?: string);
     /**
      * A unique identifier for this GitRef.
      */
@@ -8374,13 +8982,13 @@ declare class GitRef extends BaseClient {
     asWorkspace: (opts?: GitRefAsWorkspaceOpts) => Workspace;
     /**
      * The resolved commit id at this ref.
-     * @deprecated Use "commitSHA" instead.
+     * @deprecated Use "commitSha" instead.
      */
     commit: () => Promise<string>;
     /**
      * The resolved commit SHA at this ref.
      */
-    commitSHA: () => Promise<string>;
+    commitSha: () => Promise<string>;
     /**
      * Find the best common ancestor between this ref and another ref.
      * @param other The other ref to compare against.
@@ -8413,7 +9021,7 @@ declare class GitRef extends BaseClient {
      * @param opts.to Destination remote repository. Defaults to the origin remote's push routing, or the source's repository URL when none is registered. Required when the source has no remote URL.
      * @param opts.remote Name of a registered remote to push to (see GitRepository.withRemote). Defaults to origin. The remote's push URLs, or its URL, become the destination; more than one push URL requires an explicit to instead.
      * @param opts.branch Destination branch; a refs/ prefix is used verbatim. Defaults to this ref's branch name. Required for detached and non-branch refs.
-     * @param opts.expectedRemoteSHA Optional lease: a full lowercase object ID allows replacement only if the remote ref still has that value. Checked even for up-to-date pushes. Empty or omitted uses normal non-force rules, creating the ref if it does not exist.
+     * @param opts.expectedRemoteSha Optional lease: a full lowercase object ID allows replacement only if the remote ref still has that value. Checked even for up-to-date pushes. Empty or omitted uses normal non-force rules, creating the ref if it does not exist.
      */
     push: (opts?: GitRefPushOpts) => GitPushResult;
     /**
@@ -8524,7 +9132,7 @@ declare class GitRepository extends BaseClient {
      * Returns details of a commit.
      * @param id Identifier of the commit (e.g., "b6315d8f2810962c601af73f86831f6866ea798b").
      *
-     * May be abbreviated to an unambiguous hex prefix (4-40 characters), which is expanded against locally available objects. Remote repositories (resolved via ls-remote) can only expand prefixes of already-fetched commits; use the full SHA otherwise.
+     * May be abbreviated to an unambiguous hex prefix (4-40 characters), which is expanded to the full SHA. A remote repository that has not fetched the commit yet fetches the history of the refs it advertises to find it.
      */
     commit: (id: string) => GitCommit;
     /**
@@ -8550,7 +9158,7 @@ declare class GitRepository extends BaseClient {
      * Returns details of a ref.
      * @param name Ref's name (can be a commit identifier, a tag name, a branch name, or a fully-qualified ref).
      *
-     * Commit identifiers may be abbreviated: an unambiguous hex prefix (4-40 characters) of a commit SHA resolves like git rev-parse, with named refs taking precedence. Abbreviated SHAs resolve against locally available objects, so remote repositories (resolved via ls-remote) can only expand prefixes of already-fetched commits; use the full SHA or a named ref otherwise.
+     * Commit identifiers may be abbreviated: an unambiguous hex prefix (4-40 characters) of a commit SHA resolves like git rev-parse, with named refs taking precedence, to the full SHA. A remote repository that has not fetched the commit yet fetches the history of the refs it advertises to find it, so only commits reachable from those refs can be abbreviated.
      *
      * The name may be followed by git revision suffixes, applied left to right: `~N` follows first parents N times and `^N` selects the Nth parent (`~` and `^` mean 1, `^0` is the commit itself), e.g. `HEAD~3`, `main^2` or `abc1234~2`. The result is a detached ref of the resulting commit; remote repositories fetch the history the walk needs. Other git revision syntax (`^{...}`, `@{...}`, `:path`, ranges) is not supported.
      *
@@ -8754,6 +9362,69 @@ declare class Host extends BaseClient {
     unixSocket: (path: string) => Socket;
 }
 /**
+ * A name parsed into words, which can be formatted in any casing.
+ */
+declare class Identifier extends BaseClient {
+    private readonly _id?;
+    private readonly _format?;
+    private readonly _name?;
+    /**
+     * Constructor is used for internal usage only, do not create object from it.
+     */
+    constructor(ctx?: Context, _id?: ID, _format?: string, _name?: string);
+    /**
+     * A unique identifier for this Identifier.
+     */
+    id: () => Promise<ID>;
+    /**
+     * Format the identifier in a casing.
+     * @param casing The casing to format the identifier in.
+     * @param opts.acronyms How to write acronyms and terms where a word starts with a capital.
+     */
+    format: (casing: Casing, opts?: IdentifierFormatOpts) => Promise<string>;
+    /**
+     * The name as given.
+     */
+    name: () => Promise<string>;
+    /**
+     * The words that make up the name, in order.
+     */
+    words: () => Promise<IdentifierWord[]>;
+}
+/**
+ * One word of an identifier.
+ */
+declare class IdentifierWord extends BaseClient {
+    private readonly _id?;
+    private readonly _kind?;
+    private readonly _suffix?;
+    private readonly _text?;
+    /**
+     * Constructor is used for internal usage only, do not create object from it.
+     */
+    constructor(ctx?: Context, _id?: ID, _kind?: IdentifierWordKind, _suffix?: string, _text?: string);
+    /**
+     * A unique identifier for this IdentifierWord.
+     */
+    id: () => Promise<ID>;
+    /**
+     * The kind of word.
+     */
+    kind: () => Promise<IdentifierWordKind>;
+    /**
+     * Trailing digits and/or a plural "s", in that order: SHA+"s", OAuth+"2", HTTP+"2s".
+     */
+    suffix: () => Promise<string>;
+    /**
+     * The dictionary entry this word matched, if any.
+     */
+    term: () => Promise<NamingTerm | null>;
+    /**
+     * Standard spelling: "client" (WORD), "HTTP" (ACRONYM), "GitHub" (TERM).
+     */
+    text: () => Promise<string>;
+}
+/**
  * A graphql input type, which is essentially just a group of named args.
  * This is currently only used to represent pre-existing usage of graphql input types
  * in the core API. It is not used by user modules and shouldn't ever be as user
@@ -8940,7 +9611,11 @@ declare class LLM extends BaseClient {
      */
     artifacts: (opts?: LLMArtifactsOpts) => Artifacts;
     /**
-     * Run expertise in list order, passing this conversation through each function. Retain existing contributions.
+     * Run expertise on this conversation, passing it through each function in order, and record it in expertise.
+     *
+     * Composing an entry that is already recorded refreshes its module: the module's contributions are cleared, all of its recorded entries run again, and compatible tool state is kept. Other contributions are untouched.
+     *
+     * Agent arguments receive the agent that owns this conversation. Without one, entries requiring an Agent are skipped.
      * @param expertise The expertise to run. Each reference retains its source workspace.
      */
     compose: (expertise: Expertise[]) => LLM;
@@ -8952,6 +9627,10 @@ declare class LLM extends BaseClient {
      * The model's total context window in tokens, or null if unknown (e.g. a local or uncatalogued model).
      */
     contextWindow: () => Promise<number>;
+    /**
+     * Expertise composed into this conversation, in order.
+     */
+    expertise: () => Promise<Expertise[]>;
     /**
      * Fork the conversation, so that otherwise-identical follow-ups evaluate independently instead of deduplicating to a single cached result.
      * @param label A label distinguishing this fork from its siblings, e.g. "attempt-2" when retrying a flaky evaluation.
@@ -8988,15 +9667,6 @@ declare class LLM extends BaseClient {
      */
     reasoningEffort: () => Promise<string>;
     /**
-     * Run expertise in list order, replacing their modules' contributions and preserving compatible tool state.
-     *
-     * Clear each selected module's contributions once before execution. Retain unowned contributions and contributions from other modules. Keep this LLM's workspace.
-     *
-     * A change to a tool binding's version resets its state. Removed bindings, changed identities, and incompatible state are errors.
-     * @param expertise The expertise to run. Each reference retains its source workspace.
-     */
-    recompose: (expertise: Expertise[]) => LLM;
-    /**
      * The skills visible to the model, exactly as the ListSkills tool serves them: engine-embedded skills, skills installed with withSkills, and skills discovered in the workspace.
      */
     skills: () => Promise<LLMSkill[]>;
@@ -9008,6 +9678,7 @@ declare class LLM extends BaseClient {
      * The loop is not started: the agent spends nothing until it is prompted or resumed, and any input pending on the conversation is stepped then.
      *
      * With a handle, spawn restores an instance instead of minting one: this conversation becomes the committed history of the agent that handle names, so prompting it continues where it left off — rebuild a conversation's ID from a trace, load it, and spawn it under the handle it belonged to. Fails if that instance already has a runtime entry in this session: a restore must happen before anything else addresses the instance, since by then it may have stepped.
+     * @param opts.expertise Expertise to compose into the new agent's conversation. Agent arguments receive the new agent, which cannot be used until composition completes; if composition fails, the agent is left STOPPED.
      * @param opts.name Display label for the agent — telemetry and error messages; carries no identity. Defaults to a short name derived from the conversation.
      * @param opts.handle The runtime handle to restore the instance under, as published on its loop span as dagger.io/agent.id. Omit to mint a fresh instance.
      * @param opts.state The lifecycle state to create the agent in, as facts on the entry: IDLE is ready to be prompted, PAUSED parks it, FAILED holds an error a resume retries past, STOPPED preserves a dormant snapshot that send or resume can relaunch.
@@ -9056,7 +9727,7 @@ declare class LLM extends BaseClient {
      * @param name The name of the MCP server
      * @param service The MCP service to run and communicate with over stdio
      */
-    withMCPServer: (name: string, service: Service) => LLM;
+    withMcpServer: (name: string, service: Service) => LLM;
     /**
      * Change the model for the rest of the conversation. The message history is preserved; the new model takes effect on the next step.
      * @param model The model to use, e.g. "claude-sonnet-4-5" or "gpt-5.4".
@@ -9479,7 +10150,7 @@ declare class Module_ extends BaseClient {
      *
      * Note: this is in the context of a module, so some core types may be hidden.
      */
-    introspectionSchemaJSON: () => File;
+    introspectionSchemaJson: () => File;
     /**
      * The name of the module
      */
@@ -9501,7 +10172,8 @@ declare class Module_ extends BaseClient {
      *
      * Note: this can only be called once per session. In the future, it could return a stream or service to remove the side effect.
      * @param opts.includeDependencies Expose the dependencies of this module to the client
-     * @param opts.entrypoint Install the module as the entrypoint, promoting its main-object methods onto the Query root
+     * @param opts.main Install the module as the workspace main, promoting its main-object methods onto the Query root
+     * @param opts.entrypoint Compatibility alias for main.
      */
     serve: (opts?: ModuleServeOpts) => Promise<void>;
     /**
@@ -9565,6 +10237,74 @@ declare class ModuleConfigClient extends BaseClient {
     generator: () => Promise<string>;
 }
 /**
+ * The names the engine gives a module's own declarations, by the naming rules of the version the module is named by.
+ *
+ * Every list-taking field answers in input order.
+ */
+declare class ModuleNaming extends BaseClient {
+    private readonly _id?;
+    private readonly _mainObject?;
+    private readonly _name?;
+    private readonly _originalName?;
+    private readonly _version?;
+    /**
+     * Constructor is used for internal usage only, do not create object from it.
+     */
+    constructor(ctx?: Context, _id?: ID, _mainObject?: string, _name?: string, _originalName?: string, _version?: string);
+    /**
+     * A unique identifier for this ModuleNaming.
+     */
+    id: () => Promise<ID>;
+    /**
+     * The schema names of enum members this module declares, in input order: SCREAMING_SNAKE_CASE.
+     *
+     * A name already written in GraphQL's enum member convention (HTTP2, P_256) is kept as it is. With the engine's identifier naming rules, Arm64 is ARM64 and GitHub is GITHUB; with the legacy strcase rules, Arm64 is ARM_64.
+     *
+     * Errors on a name the module's naming rules can't parse (non-ASCII, no letters or digits, or over 256 bytes). The legacy rules name anything.
+     * @param names The enum member names as the module's source declares them.
+     */
+    enumMemberNames: (names: string[]) => Promise<string[]>;
+    /**
+     * The schema names of functions, object fields and function arguments this module declares, including interface functions and their arguments, in input order.
+     *
+     * With the engine's identifier naming rules, acronyms are written like words: getURL is getUrl, baseURL is baseUrl, HTTPClient is httpClient. With the legacy strcase rules, HTTPClient is httpclient and e2eTest is e2ETest.
+     *
+     * Errors on a name the module's naming rules can't parse (non-ASCII, no letters or digits, or over 256 bytes). The legacy rules name anything.
+     * @param names The function, field and argument names as the module's source declares them.
+     */
+    fieldNames: (names: string[]) => Promise<string[]>;
+    /**
+     * Which of the candidates, the names of objects this module declares, the engine takes as the module's main object; null if none.
+     *
+     * The engine finds the main object by the module's name, in any casing: the first candidate, in input order, whose name normalizes to the same type name as the module's, or is spelled as that type name already (K8STools for module k8s-tools, by either rules: strcase spells k8s-tools K8STools, though it would normalize K8STools again to K8Stools). Failing that, with the engine's identifier naming rules only, the only candidate spelled the same once lowercased without word boundaries (Sha256Sum for module sha256sum); several such candidates are ambiguous, and give null.
+     *
+     * Errors on a name the module's naming rules can't parse (non-ASCII, no letters or digits, or over 256 bytes). The legacy rules name anything.
+     * @param candidates The object names as the module's source declares them.
+     */
+    mainObject: (candidates: string[]) => Promise<string>;
+    /**
+     * The module's name, which namespaces its types.
+     */
+    name: () => Promise<string>;
+    /**
+     * The module's original name, which its main object and namespaced type names are spelled after. It differs from name when the module is loaded under another name, as a dependency alias.
+     */
+    originalName: () => Promise<string>;
+    /**
+     * The schema names of objects, interfaces and enums this module declares, as the engine installs them: namespaced under the module's name, in input order.
+     *
+     * A name is prefixed with the module's name unless it already starts with the module's name on a word boundary. With the engine's identifier naming rules: HttpClient in module my-mod is MyModHTTPClient; Postman in module post is PostPostman, while PostMan stays PostMan; K8STools in module k8s-tools is K8sTools, the module's own name. With the legacy strcase rules, HttpClient in module my-mod is MyModHttpClient.
+     *
+     * Errors on a name the module's naming rules can't parse (non-ASCII, no letters or digits, or over 256 bytes). The legacy rules name anything.
+     * @param names The type names as the module's source declares them.
+     */
+    typeNames: (names: string[]) => Promise<string[]>;
+    /**
+     * The normalized engine version whose naming rules name the module.
+     */
+    version: () => Promise<string>;
+}
+/**
  * The source needed to load and run a module, along with any metadata about the source such as versions/urls/etc.
  */
 declare class ModuleSource extends BaseClient {
@@ -9575,8 +10315,8 @@ declare class ModuleSource extends BaseClient {
     private readonly _configExists?;
     private readonly _digest?;
     private readonly _engineVersion?;
-    private readonly _htmlRepoURL?;
-    private readonly _htmlURL?;
+    private readonly _htmlRepoUrl?;
+    private readonly _htmlUrl?;
     private readonly _kind?;
     private readonly _localContextDirectoryPath?;
     private readonly _moduleName?;
@@ -9591,7 +10331,7 @@ declare class ModuleSource extends BaseClient {
     /**
      * Constructor is used for internal usage only, do not create object from it.
      */
-    constructor(ctx?: Context, _id?: ID, _asString?: string, _cloneRef?: string, _commit?: string, _configExists?: boolean, _digest?: string, _engineVersion?: string, _htmlRepoURL?: string, _htmlURL?: string, _kind?: ModuleSourceKind, _localContextDirectoryPath?: string, _moduleName?: string, _moduleOriginalName?: string, _originalSubpath?: string, _pin?: string, _repoRootPath?: string, _sourceRootSubpath?: string, _sourceSubpath?: string, _sync?: ID, _version?: string);
+    constructor(ctx?: Context, _id?: ID, _asString?: string, _cloneRef?: string, _commit?: string, _configExists?: boolean, _digest?: string, _engineVersion?: string, _htmlRepoUrl?: string, _htmlUrl?: string, _kind?: ModuleSourceKind, _localContextDirectoryPath?: string, _moduleName?: string, _moduleOriginalName?: string, _originalSubpath?: string, _pin?: string, _repoRootPath?: string, _sourceRootSubpath?: string, _sourceSubpath?: string, _sync?: ID, _version?: string);
     /**
      * A unique identifier for this ModuleSource.
      */
@@ -9612,9 +10352,14 @@ declare class ModuleSource extends BaseClient {
     /**
      * The client-facing introspection schema JSON file for this module source.
      *
-     * This is the schema consumed by client codegen: unlike introspectionSchemaJSON (the module-facing schema), it hides no core types and installs this module (reached via dag.<moduleName>) so a generated client can bind it. The module's dependencies are excluded: a client is generated for a single module plus core, not its dependency graph.
+     * This is the schema consumed by client codegen: unlike introspectionSchemaJson (the module-facing schema), it hides no core types and installs this module (reached via dag.<moduleName>) so a generated client can bind it. The module's dependencies are excluded: a client is generated for a single module plus core, not its dependency graph.
+     * @param opts.clientVersion The engine version of the client the schema is generated for, e.g. the engineVersion of the module that depends on this one: core is described as that client sees it, capped at this engine's version.
+     *
+     * This module is still loaded at the engine version it declares, and so named by its own naming rules, as the engine serves it to such a client. Defaults to this module's own engine version.
+     *
+     * Use this rather than withEngineVersion, which makes this module declare another version and so changes its names.
      */
-    clientSchemaIntrospectionJSON: () => File;
+    clientSchemaIntrospectionJson: (opts?: ModuleSourceClientSchemaIntrospectionJSONOpts) => File;
     /**
      * The ref to clone the root of the git repo from. Only valid for git sources.
      */
@@ -9670,11 +10415,11 @@ declare class ModuleSource extends BaseClient {
     /**
      * The URL to access the web view of the repository (e.g., GitHub, GitLab, Bitbucket).
      */
-    htmlRepoURL: () => Promise<string>;
+    htmlRepoUrl: () => Promise<string>;
     /**
      * The URL to the source's git repo in a web browser. Only valid for git sources.
      */
-    htmlURL: () => Promise<string>;
+    htmlUrl: () => Promise<string>;
     /**
      * The introspection schema JSON file for this module source.
      *
@@ -9682,7 +10427,7 @@ declare class ModuleSource extends BaseClient {
      *
      * Note: this is in the context of a module, so some core types may be hidden.
      */
-    introspectionSchemaJSON: () => File;
+    introspectionSchemaJson: () => File;
     /**
      * The kind of module source (currently local, git or dir).
      */
@@ -9699,6 +10444,17 @@ declare class ModuleSource extends BaseClient {
      * The original name of the module as read from the module config file (or set for the first time with the withName API).
      */
     moduleOriginalName: () => Promise<string>;
+    /**
+     * The names the engine gives this module's own declarations, by the naming rules of the version the module is named by: its engine version, capped at the engine's own.
+     *
+     * Modules declaring a version before the identifier casing cut get the legacy strcase names; later ones get the engine's identifier naming rules.
+     *
+     * For SDK codegen, which must reproduce these names before the module is loaded: this reads only the source's name, original name and engine version, so it answers before the module's entrypoint is generated.
+     *
+     * It answers for the module under its own name (moduleName). A workspace or toolchain that loads the module under another name namespaces its types under that name instead, which this doesn't reflect.
+     * @experimental
+     */
+    naming: () => ModuleNaming;
     /**
      * The original subpath used when instantiating this module source, relative to the context directory.
      */
@@ -9787,7 +10543,7 @@ declare class ModuleSource extends BaseClient {
      * Update the module source with a new SDK.
      * @param source The SDK source to set.
      */
-    withSDK: (source: string) => ModuleSource;
+    withSdk: (source: string) => ModuleSource;
     /**
      * Update the module source with a new source subpath.
      * @param path The path to set as the source subpath. Must be relative to the module source's source root directory.
@@ -9852,6 +10608,73 @@ declare class ModuleSource extends BaseClient {
      * This is useful for reusability and readability by not breaking the calling chain.
      */
     with: (arg: (param: ModuleSource) => ModuleSource) => ModuleSource;
+}
+/**
+ * The engine's identifier naming rules at an engine version.
+ */
+declare class Naming extends BaseClient {
+    private readonly _id?;
+    private readonly _version?;
+    /**
+     * Constructor is used for internal usage only, do not create object from it.
+     */
+    constructor(ctx?: Context, _id?: ID, _version?: string);
+    /**
+     * A unique identifier for this Naming.
+     */
+    id: () => Promise<ID>;
+    /**
+     * The acronyms and terms used to parse and format identifiers.
+     */
+    dictionary: () => Promise<NamingTerm[]>;
+    /**
+     * Format many names at once, for codegen. Returns them in input order.
+     * @param names The names to format, in any casing.
+     * @param casing The casing to format the names in.
+     * @param opts.acronyms How to write acronyms and terms where a word starts with a capital.
+     */
+    formatIdentifiers: (names: string[], casing: Casing, opts?: NamingFormatIdentifiersOpts) => Promise<string[]>;
+    /**
+     * Parse a name in any casing into words.
+     *
+     * Known acronyms and terms come from the naming dictionary; everything else falls back to the case heuristic. Errors on non-ASCII input, input with no letters or digits, or input over 256 bytes.
+     * @param name The name to parse.
+     */
+    identifier: (name: string) => Identifier;
+    /**
+     * The names the engine gives the declarations of a module named by these rules.
+     * @param name The module's name, which namespaces its types.
+     * @param opts.originalName The module's original name, when it's loaded under another (as a dependency alias): its main object and namespaced type names are spelled after it. Defaults to name.
+     */
+    module_: (name: string, opts?: NamingModuleOpts) => ModuleNaming;
+    /**
+     * The normalized engine version these rules answer for.
+     */
+    version: () => Promise<string>;
+}
+/**
+ * An entry in the naming dictionary.
+ */
+declare class NamingTerm extends BaseClient {
+    private readonly _id?;
+    private readonly _capitalized?;
+    private readonly _spelling?;
+    /**
+     * Constructor is used for internal usage only, do not create object from it.
+     */
+    constructor(ctx?: Context, _id?: ID, _capitalized?: string, _spelling?: string);
+    /**
+     * A unique identifier for this NamingTerm.
+     */
+    id: () => Promise<ID>;
+    /**
+     * Spelling in the CAPITALIZED style: "Http", "Ipv6", "GitHub", "Ios".
+     */
+    capitalized: () => Promise<string>;
+    /**
+     * Standard spelling: "HTTP", "IPv6", "GitHub", "iOS".
+     */
+    spelling: () => Promise<string>;
 }
 /**
  * An object with a globally unique ID.
@@ -10032,7 +10855,7 @@ declare class Client extends BaseClient {
     /**
      * The TypeDef representations of the objects currently being served in the session.
      * @param opts.returnAllTypes Return the full referenced typedef closure instead of only top-level served typedefs.
-     * @param opts.hideCore Strip core API functions from the Query type, leaving only module-sourced functions (constructors, entrypoint proxies, etc.).
+     * @param opts.hideCore Strip core API functions from the Query type, leaving only module-sourced functions (constructors, workspace main proxies, etc.).
      *
      * Core types (Container, Directory, etc.) are kept so return types and method chaining still work.
      */
@@ -10116,7 +10939,7 @@ declare class Client extends BaseClient {
      * @param opts.authHeader Secret used to populate the Authorization HTTP header
      * @param opts.experimentalServiceHost A service which must be started before the URL is fetched.
      */
-    http: (url: string, opts?: ClientHttpOpts) => File;
+    http: (url: string, opts?: ClientHTTPOpts) => File;
     /**
      * Initialize a JSON value
      */
@@ -10149,6 +10972,12 @@ declare class Client extends BaseClient {
      * @param opts.requireKind If set, error out if the ref string is not of the provided requireKind.
      */
     moduleSource: (refString: string, opts?: ClientModuleSourceOpts) => ModuleSource;
+    /**
+     * The engine's identifier naming rules at an engine version.
+     * @param opts.version The engine version to answer for, e.g. the engine version a module declares. Defaults to the caller's. Normalized as a module's is: a version past the engine's is capped at the engine's own.
+     * @experimental
+     */
+    naming: (opts?: ClientNamingOpts) => Naming;
     /**
      * Load any object by its ID.
      */
@@ -10211,8 +11040,9 @@ declare class Client extends BaseClient {
      * @param opts.cacheKey Optional cache equivalence key. If set, volumes with the same cacheKey may be considered equivalent for cache lookups, still subject to their resource dependencies.
      * @param opts.insecureSkipHostKeyCheck Disable SSH host key verification. This is insecure and must be explicitly opted into.
      * @param opts.experimentalServiceHost Service to use as the SSHFS network endpoint while verifying the original host key.
+     * @param opts.followSymlinks Resolve symlinks on the remote host, so they appear as the files and directories they point to. Without it, absolute symlinks and symlinks containing ".." can't be read. With it, creating a symlink in the volume fails.
      */
-    sshfsVolume: (endpoint: string, privateKey: Secret, opts?: ClientSshfsVolumeOpts) => Volume;
+    sshfsVolume: (endpoint: string, privateKey: Secret, opts?: ClientSSHFSVolumeOpts) => Volume;
     /**
      * Create a new TypeDef.
      */
@@ -10787,10 +11617,11 @@ declare class Workspace extends BaseClient {
     private readonly _entrypoint?;
     private readonly _export?;
     private readonly _findUp?;
+    private readonly _main?;
     /**
      * Constructor is used for internal usage only, do not create object from it.
      */
-    constructor(ctx?: Context, _id?: ID, _address?: string, _configFile?: string, _configRead?: string, _cwd?: string, _detectScope?: string, _entrypoint?: string, _export?: Void, _findUp?: string);
+    constructor(ctx?: Context, _id?: ID, _address?: string, _configFile?: string, _configRead?: string, _cwd?: string, _detectScope?: string, _entrypoint?: string, _export?: Void, _findUp?: string, _main?: string);
     /**
      * A unique identifier for this Workspace.
      */
@@ -10801,6 +11632,8 @@ declare class Workspace extends BaseClient {
     address: () => Promise<string>;
     /**
      * Discover static object artifacts from workspace modules without evaluating their values.
+     *
+     * Omits the paths that the workspace's check.skip, generate.skip, and up.skip settings skip.
      * @param opts.include Only include artifacts matching these path patterns, as with checks and services. A path selects that path and its children.
      */
     artifacts: (opts?: WorkspaceArtifactsOpts) => Artifacts;
@@ -10862,9 +11695,8 @@ declare class Workspace extends BaseClient {
      */
     directory: (path: string, opts?: WorkspaceDirectoryOpts) => Directory;
     /**
-     * Installed name of the module selected as the workspace entrypoint, or an empty string when none is selected.
-     *
-     * Reflects the selected env's effective view. Fails if several modules are selected.
+     * Compatibility alias for main.
+     * @deprecated Use main.
      */
     entrypoint: () => Promise<string>;
     /**
@@ -10924,6 +11756,12 @@ declare class Workspace extends BaseClient {
      * @param pattern Pattern to match (e.g., "*.md").
      */
     glob: (pattern: string) => Promise<string[]>;
+    /**
+     * Installed name of the module selected as the workspace main, or an empty string when none is selected.
+     *
+     * Reflects the selected env's effective view. Fails if several modules are selected.
+     */
+    main: () => Promise<string>;
     /**
      * Plan the explicit migration needed for the current workspace.
      *
@@ -11093,10 +11931,9 @@ declare class Workspace extends BaseClient {
      */
     withDirectory: (path: string, source: Directory) => Workspace;
     /**
-     * Return this workspace with an installed module selected as its entrypoint.
-     *
-     * Every other entrypoint selection is cleared. Entrypoints live in the base workspace config.
+     * Compatibility alias for withMain.
      * @param name Exact installed module name.
+     * @deprecated Use withMain.
      */
     withEntrypoint: (name: string) => Workspace;
     /**
@@ -11114,7 +11951,8 @@ declare class Workspace extends BaseClient {
      * @param opts.name Module name. The engine infers it from path, the active config file, or the workspace root when omitted.
      * @param opts.path Module path relative to the workspace cwd, or an absolute workspace path. Defaults to .dagger/modules/<name> beside the active workspace config.
      * @param opts.install Install the module. When omitted, install only if path is omitted.
-     * @param opts.entrypoint Select this module as the entrypoint and install it. False prevents automatic selection. When omitted, select only if both path and name are omitted and the module is installed.
+     * @param opts.main Select this module as the workspace main and install it. False prevents automatic selection. When omitted, select only if both path and name are omitted and the module is installed.
+     * @param opts.entrypoint Compatibility alias for main.
      * @param opts.settings Explicit SDK-module constructor setting overrides for this scope.
      */
     withInitModule: (sdk: string, opts?: WorkspaceWithInitModuleOpts) => Workspace;
@@ -11125,6 +11963,13 @@ declare class Workspace extends BaseClient {
      */
     withInitialized: () => Workspace;
     /**
+     * Return this workspace with an installed module selected as its main.
+     *
+     * Every other main selection is cleared. The main module lives in the base workspace config.
+     * @param name Exact installed module name.
+     */
+    withMain: (name: string) => Workspace;
+    /**
      * Return this workspace with a module installed in its config.
      *
      * When the session selects an env, the module is recorded in that env's overlay and the env is created if missing.
@@ -11134,17 +11979,17 @@ declare class Workspace extends BaseClient {
      */
     withModule: (ref: string, opts?: WorkspaceWithModuleOpts) => Workspace;
     /**
-     * Return this workspace with a directory mounted read-only at the given path, without mutating the source.
+     * Return this workspace with a directory mounted at the given path, without mutating the source.
      *
-     * Mounted content is readable through the normal workspace file tools but shadows the source at the mount path and stays out of the pending changeset: it never appears in changes, is never exported, and cannot be modified.
+     * Mounted content is readable and editable through the normal workspace file tools but shadows the source at the mount path and stays out of the pending changeset: neither it nor edits to it appear in changes or are exported. Use withoutMount to remove the mount.
      * @param path Location of the mounted directory. Relative paths resolve from the workspace cwd.
      * @param source Directory to mount.
      */
     withMountedDirectory: (path: string, source: Directory) => Workspace;
     /**
-     * Return this workspace with a file mounted read-only at the given path, without mutating the source.
+     * Return this workspace with a file mounted at the given path, without mutating the source.
      *
-     * Mounted content is readable through the normal workspace file tools but shadows the source at the mount path and stays out of the pending changeset: it never appears in changes, is never exported, and cannot be modified.
+     * Mounted content is readable and editable through the normal workspace file tools but shadows the source at the mount path and stays out of the pending changeset: neither it nor edits to it appear in changes or are exported. Use withoutMount to remove the mount.
      * @param path Location of the mounted file. Relative paths resolve from the workspace cwd.
      * @param source File to mount.
      */
@@ -11167,7 +12012,7 @@ declare class Workspace extends BaseClient {
     /**
      * Return this workspace with the given Git-compatible patch file applied, without mutating the source.
      *
-     * Paths in the patch are relative to the workspace root, whatever its cwd, as `git diff` writes them. Patching a path at or under a mount is an error.
+     * Paths in the patch are relative to the workspace root, whatever its cwd, as `git diff` writes them. Sections for paths in a mount apply to the mounted content; a section cannot move a file across a mount boundary or delete a mount point.
      * @param patch File containing the patch to apply
      * @param opts.onConflict How to handle hunks that no longer apply to the target content: fail (default), or apply what fits and leave git-style conflict markers where it doesn't.
      * @experimental
@@ -11192,7 +12037,7 @@ declare class Workspace extends BaseClient {
      * @param opts.here Write to the workspace config directory at the workspace cwd.
      * @param opts.asSdkName Optional override for the SDK name conventionally derived from the installed module name.
      */
-    withSDK: (ref: string, opts?: WorkspaceWithSdkOpts) => Workspace;
+    withSdk: (ref: string, opts?: WorkspaceWithSDKOpts) => Workspace;
     /**
      * Return this workspace with the selected module clients updated.
      *
@@ -11265,7 +12110,8 @@ declare class Workspace extends BaseClient {
      */
     withoutDirectory: (path: string) => Workspace;
     /**
-     * Return this workspace with no module selected as its entrypoint.
+     * Compatibility alias for withoutMain.
+     * @deprecated Use withoutMain.
      */
     withoutEntrypoint: () => Workspace;
     /**
@@ -11278,6 +12124,10 @@ declare class Workspace extends BaseClient {
      * @param paths Paths of the files to remove. Relative paths resolve from the workspace cwd.
      */
     withoutFiles: (paths: string[]) => Workspace;
+    /**
+     * Return this workspace with no module selected as its main.
+     */
+    withoutMain: () => Workspace;
     /**
      * Return this workspace with a module removed from its config.
      *
@@ -11298,7 +12148,7 @@ declare class Workspace extends BaseClient {
      * @param name Name of the installed SDK entry to remove.
      * @param opts.here Write to the workspace config directory at the workspace cwd.
      */
-    withoutSDK: (name: string, opts?: WorkspaceWithoutSdkOpts) => Workspace;
+    withoutSdk: (name: string, opts?: WorkspaceWithoutSDKOpts) => Workspace;
     /**
      * Call the provided function with current Workspace.
      *
@@ -11437,24 +12287,30 @@ declare class WorkspaceMigrationStep extends BaseClient {
 declare class WorkspaceModule extends BaseClient {
     private readonly _id?;
     private readonly _entrypoint?;
+    private readonly _main?;
     private readonly _name?;
     private readonly _source?;
     /**
      * Constructor is used for internal usage only, do not create object from it.
      */
-    constructor(ctx?: Context, _id?: ID, _entrypoint?: boolean, _name?: string, _source?: string);
+    constructor(ctx?: Context, _id?: ID, _entrypoint?: boolean, _main?: boolean, _name?: string, _source?: string);
     /**
      * A unique identifier for this WorkspaceModule.
      */
     id: () => Promise<ID>;
     /**
-     * Whether the module is the workspace entrypoint (functions aliased to Query root).
+     * Compatibility alias for main.
+     * @deprecated Use main.
      */
     entrypoint: () => Promise<boolean>;
     /**
      * List the functions of this module's main object, in GraphQL field form.
      */
     functions: () => Promise<string[]>;
+    /**
+     * Whether the module is the workspace main (functions aliased to Query root).
+     */
+    main: () => Promise<boolean>;
     /**
      * The module name.
      */
@@ -11552,322 +12408,28 @@ declare class WorkspaceSDK extends BaseClient {
      * The module reference this SDK was installed from.
      */
     ref: () => Promise<string>;
+    /**
+     * The value a setting records in this SDK's scope settings, as a native JSON value.
+     *
+     * Reads [sdks.<name>.scopes."<scope>".settings] from the workspace config, in the scope whose key resolves to path. The setting key is matched without regard to case.
+     *
+     * Null when no scope resolves to path, or the scope records no such setting. Fails when the config is invalid, path escapes the workspace root, key matches several recorded settings, or the value cannot be represented as JSON.
+     *
+     * Fails when this SDK is no longer installed in the workspace config, even if Workspace.sdk returned it earlier.
+     * @param path Scope path, relative to the workspace cwd or absolute from the workspace root.
+     * @param key Setting name, matched without regard to case.
+     */
+    scopeSetting: (path: string, key: string) => Promise<JSONValue | null>;
 }
 declare const dag: Client;
 
-declare const ERROR_CODES: {
-    /**
-     * {@link GraphQLRequestError}
-     */
-    readonly GraphQLRequestError: "D100";
-    /**
-     * {@link UnknownDaggerError}
-     */
-    readonly UnknownDaggerError: "D101";
-    /**
-     * {@link TooManyNestedObjectsError}
-     */
-    readonly TooManyNestedObjectsError: "D102";
-    /**
-     * {@link EngineSessionConnectParamsParseError}
-     */
-    readonly EngineSessionConnectParamsParseError: "D103";
-    /**
-     * {@link EngineSessionConnectionTimeoutError}
-     */
-    readonly EngineSessionConnectionTimeoutError: "D104";
-    /**
-     * {@link EngineSessionError}
-     */
-    readonly EngineSessionError: "D105";
-    /**
-     * {@link InitEngineSessionBinaryError}
-     */
-    readonly InitEngineSessionBinaryError: "D106";
-    /**
-     * {@link DockerImageRefValidationError}
-     */
-    readonly DockerImageRefValidationError: "D107";
-    /**
-     * {@link NotAwaitedRequestError}
-     */
-    readonly NotAwaitedRequestError: "D108";
-    /**
-     * (@link ExecError}
-     */
-    readonly ExecError: "D109";
-    /**
-     * {@link IntrospectionError}
-     */
-    readonly IntrospectionError: "D110";
-};
-type ErrorCodesType = typeof ERROR_CODES;
-type ErrorNames = keyof ErrorCodesType;
-type ErrorCodes = ErrorCodesType[ErrorNames];
-
-interface DaggerSDKErrorOptions {
-    cause?: Error;
-}
+type CallbackFct = (client: Client) => Promise<void>;
 /**
- * The base error. Every other error inherits this error.
+ * connect runs GraphQL server and initializes a
+ * GraphQL client to execute query on it through its callback.
+ * This implementation is based on the existing Go SDK.
  */
-declare abstract class DaggerSDKError extends Error {
-    /**
-     * The name of the dagger error.
-     */
-    abstract readonly name: ErrorNames;
-    /**
-     * The dagger specific error code.
-     * Use this to identify dagger errors programmatically.
-     */
-    abstract readonly code: ErrorCodes;
-    /**
-     * The original error, which caused the DaggerSDKError.
-     */
-    cause?: Error;
-    protected constructor(message: string, options?: DaggerSDKErrorOptions);
-    /**
-     * @hidden
-     */
-    get [Symbol.toStringTag](): "GraphQLRequestError" | "UnknownDaggerError" | "TooManyNestedObjectsError" | "EngineSessionConnectParamsParseError" | "EngineSessionConnectionTimeoutError" | "EngineSessionError" | "InitEngineSessionBinaryError" | "DockerImageRefValidationError" | "NotAwaitedRequestError" | "ExecError" | "IntrospectionError";
-    /**
-     * Pretty prints the error
-     */
-    printStackTrace(): void;
-}
-
-/**
- *  This error is thrown if the dagger SDK does not identify the error and just wraps the cause.
- */
-declare class UnknownDaggerError extends DaggerSDKError {
-    name: "UnknownDaggerError";
-    code: "D101";
-    /**
-     * @hidden
-     */
-    constructor(message: string, options: DaggerSDKErrorOptions);
-}
-
-interface DockerImageRefValidationErrorOptions extends DaggerSDKErrorOptions {
-    ref: string;
-}
-/**
- *  This error is thrown if the passed image reference does not pass validation and is not compliant with the
- *  DockerImage constructor.
- */
-declare class DockerImageRefValidationError extends DaggerSDKError {
-    name: "DockerImageRefValidationError";
-    code: "D107";
-    /**
-     *  The docker image reference, which caused the error.
-     */
-    ref: string;
-    /**
-     *  @hidden
-     */
-    constructor(message: string, options: DockerImageRefValidationErrorOptions);
-}
-
-interface EngineSessionConnectParamsParseErrorOptions extends DaggerSDKErrorOptions {
-    parsedLine: string;
-}
-/**
- * This error is thrown if the EngineSession does not manage to parse the required connection parameters from the session binary
- */
-declare class EngineSessionConnectParamsParseError extends DaggerSDKError {
-    name: "EngineSessionConnectParamsParseError";
-    code: "D103";
-    /**
-     *  the line, which caused the error during parsing, if the error was caused because of parsing.
-     */
-    parsedLine: string;
-    /**
-     * @hidden
-     */
-    constructor(message: string, options: EngineSessionConnectParamsParseErrorOptions);
-}
-
-interface ExecErrorOptions extends DaggerSDKErrorOptions {
-    cmd: string[];
-    exitCode: number;
-    stdout: string;
-    stderr: string;
-    extensions?: GraphQLErrorExtensions;
-}
-/**
- *  API error from an exec operation in a pipeline.
- */
-declare class ExecError extends DaggerSDKError {
-    name: "ExecError";
-    code: "D109";
-    /**
-     *  The command that caused the error.
-     */
-    cmd: string[];
-    /**
-     *  The exit code of the command.
-     */
-    exitCode: number;
-    /**
-     * The stdout of the command.
-     */
-    stdout: string;
-    /**
-     * The stderr of the command.
-     */
-    stderr: string;
-    /**
-     * GraphQL error extensions
-     */
-    extensions?: GraphQLErrorExtensions;
-    /**
-     *  @hidden
-     */
-    constructor(message: string, options: ExecErrorOptions);
-}
-
-interface GraphQLRequestErrorOptions extends DaggerSDKErrorOptions {
-    error: ClientError;
-}
-/**
- *  This error originates from the dagger engine. It means that some error was thrown and sent back via GraphQL.
- */
-declare class GraphQLRequestError extends DaggerSDKError {
-    name: "GraphQLRequestError";
-    code: "D100";
-    /**
-     *  The query and variables, which caused the error.
-     */
-    requestContext: ClientError["request"];
-    /**
-     *  the GraphQL response containing the error.
-     */
-    response: ClientError["response"];
-    /**
-     *  The GraphQL error extentions.
-     */
-    extensions?: GraphQLErrorExtensions;
-    /**
-     *  @hidden
-     */
-    constructor(message: string, options: GraphQLRequestErrorOptions);
-}
-
-/**
- *  This error is thrown if the dagger binary cannot be copied from the dagger docker image and copied to the local host.
- */
-declare class InitEngineSessionBinaryError extends DaggerSDKError {
-    name: "InitEngineSessionBinaryError";
-    code: "D106";
-    /**
-     *  @hidden
-     */
-    constructor(message: string, options?: DaggerSDKErrorOptions);
-}
-
-interface TooManyNestedObjectsErrorOptions extends DaggerSDKErrorOptions {
-    response: unknown;
-}
-/**
- *  Dagger only expects one response value from the engine. If the engine returns more than one value this error is thrown.
- */
-declare class TooManyNestedObjectsError extends DaggerSDKError {
-    name: "TooManyNestedObjectsError";
-    code: "D102";
-    /**
-     *  the response containing more than one value.
-     */
-    response: unknown;
-    /**
-     * @hidden
-     */
-    constructor(message: string, options: TooManyNestedObjectsErrorOptions);
-}
-
-type EngineSessionErrorOptions = DaggerSDKErrorOptions;
-/**
- * This error is thrown if the EngineSession does not manage to parse the required port successfully because a EOF is read before any valid port.
- * This usually happens if no connection can be established.
- */
-declare class EngineSessionError extends DaggerSDKError {
-    name: "EngineSessionError";
-    code: "D105";
-    /**
-     * @hidden
-     */
-    constructor(message: string, options?: EngineSessionErrorOptions);
-}
-
-interface EngineSessionConnectionTimeoutErrorOptions extends DaggerSDKErrorOptions {
-    timeOutDuration: number;
-}
-/**
- * This error is thrown if the EngineSession does not manage to parse the required port successfully because the sessions connection timed out.
- */
-declare class EngineSessionConnectionTimeoutError extends DaggerSDKError {
-    name: "EngineSessionConnectionTimeoutError";
-    code: "D104";
-    /**
-     * The duration until the timeout occurred in ms.
-     */
-    timeOutDuration: number;
-    /**
-     * @hidden
-     */
-    constructor(message: string, options: EngineSessionConnectionTimeoutErrorOptions);
-}
-
-/**
- * This error is thrown when the compute function isn't awaited.
- */
-declare class NotAwaitedRequestError extends DaggerSDKError {
-    name: "NotAwaitedRequestError";
-    code: "D108";
-    /**
-     * @hidden
-     */
-    constructor(message: string, options?: DaggerSDKErrorOptions);
-}
-
-declare class FunctionNotFound extends DaggerSDKError {
-    name: "ExecError";
-    code: "D109";
-    constructor(message: string, options?: DaggerSDKErrorOptions);
-}
-
-declare class IntrospectionError extends DaggerSDKError {
-    name: "IntrospectionError";
-    code: "D110";
-    constructor(message: string, options?: DaggerSDKErrorOptions);
-}
-
-/**
- * ConnectOpts defines option used to connect to an engine.
- */
-interface ConnectOpts {
-    /**
-     * Use to overwrite Dagger workdir
-     * @defaultValue process.cwd()
-     */
-    Workdir?: string;
-    /**
-     * Opt into loading workspace modules for this connection.
-     * By default, only the core API is exposed.
-     */
-    LoadWorkspaceModules?: boolean;
-    /**
-       * Enable logs output
-       * @example
-       * LogOutput
-       * ```ts
-       * connect(async (client: Client) => {
-      const source = await client.host().workdir().id()
-      ...
-      }, {LogOutput: process.stdout})
-       ```
-       */
-    LogOutput?: Writable;
-}
+declare function connect(cb: CallbackFct, config?: ConnectOpts): Promise<void>;
 
 /**
  * connection executes the given function using the default global Dagger client.
@@ -11887,14 +12449,6 @@ interface ConnectOpts {
  * ```
  */
 declare function connection(fct: () => Promise<void>, cfg?: ConnectOpts): Promise<void>;
-
-type CallbackFct = (client: Client) => Promise<void>;
-/**
- * connect runs GraphQL server and initializes a
- * GraphQL client to execute query on it through its callback.
- * This implementation is based on the existing Go SDK.
- */
-declare function connect(cb: CallbackFct, config?: ConnectOpts): Promise<void>;
 
 type Class = {
     new (...args: any[]): any;
@@ -12025,5 +12579,5 @@ declare const enumType: () => (<T extends Class>(constructor: T) => T);
  */
 declare const argument: (opts?: ArgumentOptions) => ((target: object, propertyKey: string | undefined, parameterIndex: number) => void);
 
-export { Address, Agent, AgentMessage, AgentMessageDelivery, AgentMessageDeliveryNameToValue, AgentMessageDeliveryValueToName, AgentState, AgentStateNameToValue, AgentStateValueToName, Artifact, ArtifactDimension, ArtifactDimensionKey, ArtifactDimensionKind, ArtifactDimensionKindNameToValue, ArtifactDimensionKindValueToName, ArtifactPath, ArtifactResult, Artifacts, BaseClient, CacheSharingMode, CacheSharingModeNameToValue, CacheSharingModeValueToName, CacheVolume, Changeset, ChangesetMergeConflict, ChangesetMergeConflictNameToValue, ChangesetMergeConflictValueToName, ChangesetsMergeConflict, ChangesetsMergeConflictNameToValue, ChangesetsMergeConflictValueToName, Check, Client, ClientFilesyncMirror, Cloud, CollectionDelta, CollectionTypeDef, Command, Container, Context, CurrentModule, DaggerSDKError, DiffStat, DiffStatKind, DiffStatKindNameToValue, DiffStatKindValueToName, Directory, DockerImageRefValidationError, ERROR_CODES, Engine, EngineCache, EngineCacheEntry, EngineCacheEntrySet, EngineSessionConnectParamsParseError, EngineSessionConnectionTimeoutError, EngineSessionError, EnumTypeDef, EnumValueTypeDef, EnvFile, EnvVariable, Error$1 as Error, ErrorValue, ExecError, ExistsType, ExistsTypeNameToValue, ExistsTypeValueToName, Expertise, FieldTypeDef, File, FileType, FileTypeNameToValue, FileTypeValueToName, FunctionArg, FunctionCachePolicy, FunctionCachePolicyNameToValue, FunctionCachePolicyValueToName, FunctionCall, FunctionCallArgValue, FunctionNotFound, Function_, GeneratedCode, Generator, GitBundle, GitBundleRef, GitCommit, GitPushDisposition, GitPushDispositionNameToValue, GitPushDispositionValueToName, GitPushResult, GitRef, GitRemote, GitRepository, GraphQLClient, GraphQLRequestError, HTTPState, HealthcheckConfig, Host, ImageLayerCompression, ImageLayerCompressionNameToValue, ImageLayerCompressionValueToName, ImageMediaTypes, ImageMediaTypesNameToValue, ImageMediaTypesValueToName, InitEngineSessionBinaryError, InputTypeDef, InterfaceTypeDef, IntrospectionError, JSONValue, LLM, LLMContent, LLMContentBlock, LLMContentBlockKind, LLMContentBlockKindNameToValue, LLMContentBlockKindValueToName, LLMMessage, LLMMessageOrigin, LLMMessageOriginKind, LLMMessageOriginKindNameToValue, LLMMessageOriginKindValueToName, LLMMessageRole, LLMMessageRoleNameToValue, LLMMessageRoleValueToName, LLMSkill, LLMTokenUsage, Label, ListTypeDef, ModuleConfigClient, ModuleSource, ModuleSourceExperimentalFeature, ModuleSourceExperimentalFeatureNameToValue, ModuleSourceExperimentalFeatureValueToName, ModuleSourceKind, ModuleSourceKindNameToValue, ModuleSourceKindValueToName, Module_, NetworkProtocol, NetworkProtocolNameToValue, NetworkProtocolValueToName, NotAwaitedRequestError, ObjectTypeDef, PatchConflict, PatchConflictNameToValue, PatchConflictValueToName, Port, RegistryProtocol, RegistryProtocolNameToValue, RegistryProtocolValueToName, RemoteGitMirror, ReturnType, ReturnTypeNameToValue, ReturnTypeValueToName, SDKConfig, ScalarTypeDef, Schema, SearchResult, SearchSubmatch, Secret, Service, Socket, SourceMap, Stat, Terminal, TooManyNestedObjectsError, TypeDef, TypeDefKind, TypeDefKindNameToValue, TypeDefKindValueToName, UnknownDaggerError, Volume, Workspace, WorkspaceCommitPick, WorkspaceCommitPickReason, WorkspaceCommitPickReasonNameToValue, WorkspaceCommitPickReasonValueToName, WorkspaceCommitPickStatus, WorkspaceCommitPickStatusNameToValue, WorkspaceCommitPickStatusValueToName, WorkspaceGit, WorkspaceMigration, WorkspaceMigrationStep, WorkspaceModule, WorkspaceModuleSetting, WorkspaceSDK, _ExportableClient, _NodeClient, _SyncerClient, agent, argument, check, collection, connect, connection, dag, delta, enumType, field, func, generate, get, getRegisteredClass, getTracer, keys, object, up };
-export type { AddressContainerOpts, AddressDirectoryOpts, AddressFileOpts, AddressGitRefOpts, AgentNotifyOpts, AgentPauseOpts, AgentSendOpts, AgentStopOpts, ArtifactUriOpts, ArtifactValueOpts, ArtifactsFilterDirectivesOpts, ArtifactsFilterParentDirectivesOpts, ArtifactsFilterParentTypesOpts, ArtifactsFilterTypesOpts, ArtifactsPathDefinitionsOpts, ArtifactsValuesOpts, BuildArg, Bytes, CallbackFct, ChangesetFilterOpts, ChangesetWithChangesetOpts, ChangesetWithChangesetsOpts, ClientBlobOpts, ClientCacheVolumeOpts, ClientContainerOpts, ClientCurrentTypeDefsOpts, ClientEngineVolumeOpts, ClientEnvFileOpts, ClientFileOpts, ClientGitOpts, ClientHttpOpts, ClientLLMOpts, ClientModuleSourceOpts, ClientSecretOpts, ClientServeModuleOpts, ClientSshfsVolumeOpts, ConnectOpts, ContainerAsServiceOpts, ContainerAsTarballOpts, ContainerDirectoryOpts, ContainerExistsOpts, ContainerExportImageOpts, ContainerExportOpts, ContainerFileOpts, ContainerFromOpts, ContainerImportOpts, ContainerLayerOpts, ContainerManifestOpts, ContainerPublishOpts, ContainerShellOpts, ContainerStatOpts, ContainerTerminalOpts, ContainerUpOpts, ContainerWithDefaultTerminalCmdOpts, ContainerWithDirectoryOpts, ContainerWithDockerHealthcheckOpts, ContainerWithEntrypointOpts, ContainerWithEnvVariableOpts, ContainerWithExecOpts, ContainerWithExposedPortOpts, ContainerWithFileOpts, ContainerWithFilesOpts, ContainerWithMountedCacheOpts, ContainerWithMountedDirectoryOpts, ContainerWithMountedFileOpts, ContainerWithMountedSecretOpts, ContainerWithMountedTempOpts, ContainerWithMountedVolumeOpts, ContainerWithNewFileOpts, ContainerWithRunOpts, ContainerWithShellOpts, ContainerWithSymlinkOpts, ContainerWithUnixSocketOpts, ContainerWithWorkdirOpts, ContainerWithoutDirectoryOpts, ContainerWithoutEntrypointOpts, ContainerWithoutExposedPortOpts, ContainerWithoutFileOpts, ContainerWithoutFilesOpts, ContainerWithoutMountOpts, ContainerWithoutUnixSocketOpts, CurrentModuleWorkdirOpts, DirectoryAsModuleOpts, DirectoryAsModuleSourceOpts, DirectoryAsWorkspaceOpts, DirectoryDockerBuildOpts, DirectoryEntriesOpts, DirectoryExistsOpts, DirectoryExportOpts, DirectoryFilterOpts, DirectorySearchOpts, DirectoryStatOpts, DirectoryTerminalOpts, DirectoryWithDirectoryOpts, DirectoryWithFileOpts, DirectoryWithFilesOpts, DirectoryWithNewDirectoryOpts, DirectoryWithNewFileOpts, DirectoryWithPatchFileOpts, DirectoryWithPatchOpts, EngineCacheEntrySetOpts, EngineCachePruneOpts, EnvFileGetOpts, EnvFileVariablesOpts, Exportable, FileAsEnvFileOpts, FileContentsOpts, FileDigestOpts, FileExportOpts, FileSearchOpts, FileWithReplacedOpts, FunctionWithArgOpts, FunctionWithCachePolicyOpts, FunctionWithDeprecatedOpts, GitCommitAncestorReleaseTagOpts, GitCommitChangesOpts, GitCommitReleaseTagOpts, GitCommitTreeOpts, GitRefAsWorkspaceOpts, GitRefLogOpts, GitRefPushOpts, GitRefTreeOpts, GitRefWithCommitOpts, GitRepositoryAsWorkspaceOpts, GitRepositoryBranchOpts, GitRepositoryBranchesOpts, GitRepositoryBundleOpts, GitRepositoryHeadOpts, GitRepositoryLatestOpts, GitRepositoryRefOpts, GitRepositoryTagOpts, GitRepositoryTagsOpts, GitRepositoryWithBundleOpts, GitRepositoryWithRemoteOpts, HostDirectoryOpts, HostFileOpts, HostFindUpOpts, HostServiceOpts, HostTunnelOpts, ID, JSON, JSONValueContentsOpts, LLMArtifactsOpts, LLMContentBlockInput, LLMContentWithFileOpts, LLMLoopOpts, LLMMessageOriginInput, LLMSpawnOpts, LLMStepOpts, LLMWithContentFileOpts, LLMWithContentOpts, LLMWithModelOpts, LLMWithPromptOpts, LLMWithResponseOpts, LLMWithToolResultOpts, LLMWithToolsOpts, ModuleServeOpts, Node, PipelineLabel, Platform, PortForward, ServiceEndpointOpts, ServicePortsOpts, ServiceStopOpts, ServiceTerminalOpts, ServiceUpOpts, Syncer, TypeDefWithEnumMemberOpts, TypeDefWithEnumOpts, TypeDefWithEnumValueOpts, TypeDefWithFieldOpts, TypeDefWithInterfaceOpts, TypeDefWithObjectOpts, TypeDefWithScalarOpts, Void, WorkspaceArtifactsOpts, WorkspaceChangesOpts, WorkspaceCompareCommitsFromOpts, WorkspaceConfigReadOpts, WorkspaceDirectoryOpts, WorkspaceExportOpts, WorkspaceFindRootsOpts, WorkspaceFindUpOpts, WorkspaceMigrateModuleOpts, WorkspaceMigrateOpts, WorkspaceSearchOpts, WorkspaceWithClientOpts, WorkspaceWithCommitOpts, WorkspaceWithCommitsFromOpts, WorkspaceWithConfigEnvOpts, WorkspaceWithConfigValueOpts, WorkspaceWithFileOpts, WorkspaceWithInitModuleOpts, WorkspaceWithModuleOpts, WorkspaceWithNewFileOpts, WorkspaceWithPatchFileOpts, WorkspaceWithResetOpts, WorkspaceWithSdkOpts, WorkspaceWithUpdatedClientsOpts, WorkspaceWithUpdatedLockOpts, WorkspaceWithUpdatedModulesOpts, WorkspaceWithoutClientOpts, WorkspaceWithoutConfigEnvOpts, WorkspaceWithoutConfigValueOpts, WorkspaceWithoutModuleOpts, WorkspaceWithoutSdkOpts, __DirectiveArgsOpts, __FieldArgsOpts, __TypeEnumValuesOpts, __TypeFieldsOpts, __TypeInputFieldsOpts, float };
+export { AcronymStyle, AcronymStyleNameToValue, AcronymStyleValueToName, Address, Agent, AgentMessage, AgentMessageDelivery, AgentMessageDeliveryNameToValue, AgentMessageDeliveryValueToName, AgentState, AgentStateNameToValue, AgentStateValueToName, Artifact, ArtifactDimension, ArtifactDimensionKey, ArtifactDimensionKind, ArtifactDimensionKindNameToValue, ArtifactDimensionKindValueToName, ArtifactPath, Artifacts, BaseClient, CacheSharingMode, CacheSharingModeNameToValue, CacheSharingModeValueToName, CacheVolume, Casing, CasingNameToValue, CasingValueToName, Changeset, ChangesetMergeConflict, ChangesetMergeConflictNameToValue, ChangesetMergeConflictValueToName, ChangesetsMergeConflict, ChangesetsMergeConflictNameToValue, ChangesetsMergeConflictValueToName, Check, Client, ClientFilesyncMirror, Cloud, CollectionDelta, CollectionTypeDef, Command, Connection, Container, Context, CurrentModule, DaggerSDKError, DiffStat, DiffStatKind, DiffStatKindNameToValue, DiffStatKindValueToName, Directory, DockerImageRefValidationError, ERROR_CODES, Engine, EngineCache, EngineCacheEntry, EngineCacheEntrySet, EngineSessionConnectParamsParseError, EngineSessionConnectionTimeoutError, EngineSessionError, EnumTypeDef, EnumValueTypeDef, EnvFile, EnvVariable, Error$1 as Error, ErrorValue, ExecError, ExistsType, ExistsTypeNameToValue, ExistsTypeValueToName, Expertise, FieldTypeDef, File, FileType, FileTypeNameToValue, FileTypeValueToName, FunctionArg, FunctionCachePolicy, FunctionCachePolicyNameToValue, FunctionCachePolicyValueToName, FunctionCall, FunctionCallArgValue, FunctionNotFound, Function_, GeneratedCode, Generator, GitBundle, GitBundleRef, GitCommit, GitPushDisposition, GitPushDispositionNameToValue, GitPushDispositionValueToName, GitPushResult, GitRef, GitRemote, GitRepository, GraphQLClient, GraphQLRequestError, HTTPState, HealthcheckConfig, Host, Identifier, IdentifierWord, IdentifierWordKind, IdentifierWordKindNameToValue, IdentifierWordKindValueToName, ImageLayerCompression, ImageLayerCompressionNameToValue, ImageLayerCompressionValueToName, ImageMediaTypes, ImageMediaTypesNameToValue, ImageMediaTypesValueToName, InitEngineSessionBinaryError, InputTypeDef, InterfaceTypeDef, IntrospectionError, JSONValue, LLM, LLMContent, LLMContentBlock, LLMContentBlockKind, LLMContentBlockKindNameToValue, LLMContentBlockKindValueToName, LLMMessage, LLMMessageOrigin, LLMMessageOriginKind, LLMMessageOriginKindNameToValue, LLMMessageOriginKindValueToName, LLMMessageRole, LLMMessageRoleNameToValue, LLMMessageRoleValueToName, LLMSkill, LLMTokenUsage, Label, ListTypeDef, ModuleConfigClient, ModuleNaming, ModuleSource, ModuleSourceExperimentalFeature, ModuleSourceExperimentalFeatureNameToValue, ModuleSourceExperimentalFeatureValueToName, ModuleSourceKind, ModuleSourceKindNameToValue, ModuleSourceKindValueToName, Module_, Naming, NamingTerm, NetworkProtocol, NetworkProtocolNameToValue, NetworkProtocolValueToName, NotAwaitedRequestError, ObjectTypeDef, PatchConflict, PatchConflictNameToValue, PatchConflictValueToName, Port, RegistryProtocol, RegistryProtocolNameToValue, RegistryProtocolValueToName, RemoteGitMirror, ReturnType, ReturnTypeNameToValue, ReturnTypeValueToName, SDKConfig, ScalarTypeDef, Schema, SearchResult, SearchSubmatch, Secret, Service, Socket, SourceMap, Stat, Terminal, TooManyNestedObjectsError, TypeDef, TypeDefKind, TypeDefKindNameToValue, TypeDefKindValueToName, UnknownDaggerError, Volume, Workspace, WorkspaceCommitPick, WorkspaceCommitPickReason, WorkspaceCommitPickReasonNameToValue, WorkspaceCommitPickReasonValueToName, WorkspaceCommitPickStatus, WorkspaceCommitPickStatusNameToValue, WorkspaceCommitPickStatusValueToName, WorkspaceGit, WorkspaceMigration, WorkspaceMigrationStep, WorkspaceModule, WorkspaceModuleSetting, WorkspaceSDK, _ExportableClient, _NodeClient, _SyncerClient, agent, argument, check, collection, computeQuery, connect, connection, dag, delta, enumType, field, func, generate, get, getRegisteredClass, getTracer, globalConnection, keys, object, shared, up, withGQLClient, withSession };
+export type { AddressContainerOpts, AddressDirectoryOpts, AddressFileOpts, AddressGitRefOpts, AgentNotifyOpts, AgentPauseOpts, AgentSendOpts, AgentStopOpts, ArtifactURIOpts, ArtifactValueOpts, ArtifactsFilterDirectivesOpts, ArtifactsFilterParentDirectivesOpts, ArtifactsFilterParentTypesOpts, ArtifactsFilterTypesOpts, ArtifactsPathDefinitionsOpts, BuildArg, Bytes, CallbackFct, ChangesetFilterOpts, ChangesetWithChangesetOpts, ChangesetWithChangesetsOpts, ClientBlobOpts, ClientCacheVolumeOpts, ClientContainerOpts, ClientCurrentTypeDefsOpts, ClientEngineVolumeOpts, ClientEnvFileOpts, ClientFileOpts, ClientGitOpts, ClientHTTPOpts, ClientLLMOpts, ClientModuleSourceOpts, ClientNamingOpts, ClientSSHFSVolumeOpts, ClientSecretOpts, ClientServeModuleOpts, ConnectOpts, ContainerAsServiceOpts, ContainerAsTarballOpts, ContainerDirectoryOpts, ContainerExistsOpts, ContainerExportImageOpts, ContainerExportOpts, ContainerFileOpts, ContainerFromOpts, ContainerImportOpts, ContainerLayerOpts, ContainerManifestOpts, ContainerPublishOpts, ContainerShellOpts, ContainerStatOpts, ContainerTerminalOpts, ContainerUpOpts, ContainerWithDefaultTerminalCmdOpts, ContainerWithDirectoryOpts, ContainerWithDockerHealthcheckOpts, ContainerWithEntrypointOpts, ContainerWithEnvVariableOpts, ContainerWithExecOpts, ContainerWithExposedPortOpts, ContainerWithFileOpts, ContainerWithFilesOpts, ContainerWithMountedCacheOpts, ContainerWithMountedDirectoryOpts, ContainerWithMountedFileOpts, ContainerWithMountedFilesOpts, ContainerWithMountedSecretOpts, ContainerWithMountedTempOpts, ContainerWithMountedVolumeOpts, ContainerWithNewFileOpts, ContainerWithRunOpts, ContainerWithShellOpts, ContainerWithSymlinkOpts, ContainerWithUnixSocketOpts, ContainerWithWorkdirOpts, ContainerWithoutDirectoryOpts, ContainerWithoutEntrypointOpts, ContainerWithoutExposedPortOpts, ContainerWithoutFileOpts, ContainerWithoutFilesOpts, ContainerWithoutMountOpts, ContainerWithoutUnixSocketOpts, CurrentModuleWorkdirOpts, DirectoryAsModuleOpts, DirectoryAsModuleSourceOpts, DirectoryAsWorkspaceOpts, DirectoryDirectoryOpts, DirectoryDockerBuildOpts, DirectoryEntriesOpts, DirectoryExistsOpts, DirectoryExportOpts, DirectoryFilterOpts, DirectorySearchOpts, DirectoryStatOpts, DirectoryTerminalOpts, DirectoryWithDirectoryOpts, DirectoryWithFileOpts, DirectoryWithFilesOpts, DirectoryWithNewDirectoryOpts, DirectoryWithNewFileOpts, DirectoryWithPatchFileOpts, DirectoryWithPatchOpts, EngineCacheEntrySetOpts, EngineCachePruneOpts, EnvFileGetOpts, EnvFileVariablesOpts, Exportable, FileAsEnvFileOpts, FileContentsOpts, FileDigestOpts, FileExportOpts, FileExtractOpts, FileSearchOpts, FileSyncOpts, FileWithReplacedOpts, FunctionWithArgOpts, FunctionWithCachePolicyOpts, FunctionWithDeprecatedOpts, GitCommitAncestorReleaseTagOpts, GitCommitChangesOpts, GitCommitReleaseTagOpts, GitCommitTreeOpts, GitRefAsWorkspaceOpts, GitRefLogOpts, GitRefPushOpts, GitRefTreeOpts, GitRefWithCommitOpts, GitRepositoryAsWorkspaceOpts, GitRepositoryBranchOpts, GitRepositoryBranchesOpts, GitRepositoryBundleOpts, GitRepositoryHeadOpts, GitRepositoryLatestOpts, GitRepositoryRefOpts, GitRepositoryTagOpts, GitRepositoryTagsOpts, GitRepositoryWithBundleOpts, GitRepositoryWithRemoteOpts, HostDirectoryOpts, HostFileOpts, HostFindUpOpts, HostServiceOpts, HostTunnelOpts, ID, IdentifierFormatOpts, JSON, JSONValueContentsOpts, LLMArtifactsOpts, LLMContentBlockInput, LLMContentWithFileOpts, LLMLoopOpts, LLMMessageOriginInput, LLMSpawnOpts, LLMStepOpts, LLMWithContentFileOpts, LLMWithContentOpts, LLMWithModelOpts, LLMWithPromptOpts, LLMWithResponseOpts, LLMWithToolResultOpts, LLMWithToolsOpts, Metadata, ModuleServeOpts, ModuleSourceClientSchemaIntrospectionJSONOpts, NamingFormatIdentifiersOpts, NamingModuleOpts, Node, PipelineLabel, Platform, PortForward, QueryTree, ServeSpec, ServiceEndpointOpts, ServicePortsOpts, ServiceStopOpts, ServiceTerminalOpts, ServiceUpOpts, Syncer, TypeDefWithEnumMemberOpts, TypeDefWithEnumOpts, TypeDefWithEnumValueOpts, TypeDefWithFieldOpts, TypeDefWithInterfaceOpts, TypeDefWithObjectOpts, TypeDefWithScalarOpts, Void, WorkspaceArtifactsOpts, WorkspaceChangesOpts, WorkspaceCompareCommitsFromOpts, WorkspaceConfigReadOpts, WorkspaceDirectoryOpts, WorkspaceExportOpts, WorkspaceFindRootsOpts, WorkspaceFindUpOpts, WorkspaceMigrateModuleOpts, WorkspaceMigrateOpts, WorkspaceSearchOpts, WorkspaceWithClientOpts, WorkspaceWithCommitOpts, WorkspaceWithCommitsFromOpts, WorkspaceWithConfigEnvOpts, WorkspaceWithConfigValueOpts, WorkspaceWithFileOpts, WorkspaceWithInitModuleOpts, WorkspaceWithModuleOpts, WorkspaceWithNewFileOpts, WorkspaceWithPatchFileOpts, WorkspaceWithResetOpts, WorkspaceWithSDKOpts, WorkspaceWithUpdatedClientsOpts, WorkspaceWithUpdatedLockOpts, WorkspaceWithUpdatedModulesOpts, WorkspaceWithoutClientOpts, WorkspaceWithoutConfigEnvOpts, WorkspaceWithoutConfigValueOpts, WorkspaceWithoutModuleOpts, WorkspaceWithoutSDKOpts, __DirectiveArgsOpts, __FieldArgsOpts, __TypeEnumValuesOpts, __TypeFieldsOpts, __TypeInputFieldsOpts, float };

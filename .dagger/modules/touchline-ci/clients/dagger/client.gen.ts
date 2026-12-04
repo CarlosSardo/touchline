@@ -11,7 +11,9 @@ export type float = number
 
 // BaseClient is re-exported so consumers that previously did
 // `import { BaseClient } from "./client.gen.js"` keep working; the class
-// itself lives in the session runtime (see ../session/context.ts).
+// itself lives in the session runtime, which ./core.js reaches wherever this
+// file sits (the library bundle beside a module's copy, a re-export beside the
+// library's own).
 export { BaseClient }
 
 /**
@@ -277,7 +279,7 @@ export function AgentStateNameToValue(name: string): AgentState {
       return name as AgentState
   }
 }
-export type ArtifactUriOpts = {
+export type ArtifactURIOpts = {
   /**
    * Prefix the workspace's Git address and commit: dag://<workspace>@<commit>:<path>. Fails if the artifact has no workspace, or its workspace has no Git address.
    */
@@ -383,23 +385,6 @@ export type ArtifactsPathDefinitionsOpts = {
    * Project paths to the items of this collection dimension. Preserve parent dimensions and remove descendant dimensions.
    */
   dimension?: string
-}
-
-export type ArtifactsValuesOpts = {
-  /**
-   * Cancel remaining work after the first failure.
-   */
-  failFast?: boolean
-
-  /**
-   * Field arguments applied to each artifact, as a JSON object.
-   */
-  arguments?: JSON
-
-  /**
-   * Evaluate at most this many artifacts at once on this engine; the rest wait. Checks that scale out to cloud engines are not counted. 0 means no limit.
-   */
-  maxConcurrency?: number
 }
 
 export type BuildArg = {
@@ -768,6 +753,13 @@ export type ContainerAsTarballOpts = {
    * Defaults to OCI, which is largely compatible with most recent container runtimes, but Docker may be needed for older runtimes without OCI support.
    */
   mediaTypes?: ImageMediaTypes
+
+  /**
+   * Clamp the image's timestamps to this time, so that rebuilding unchanged files produces identical layers.
+   * 
+   * Formatted in seconds following Unix epoch (e.g., 1672531199). File timestamps in every layer and the image's creation times that are later than this are set to it, as with BuildKit's rewrite-timestamp and SOURCE_DATE_EPOCH. Every layer is rewritten, so this costs time on each export.
+   */
+  sourceDateEpoch?: number
 }
 
 export type ContainerDirectoryOpts = {
@@ -775,6 +767,11 @@ export type ContainerDirectoryOpts = {
    * Replace "${VAR}" or "$VAR" in the value of path according to the current environment variables defined in the container (e.g. "/$VAR/foo").
    */
   expand?: boolean
+
+  /**
+   * Repair symlinks that directory selection would break. Resolve targets across the root filesystem and directory or file mounts. Preserve working relative links and links that already have no target. Cache, volume, tmpfs, secret, and socket mounts cause an error if selection, a resolved link, or mount target resolution needs their contents.
+   */
+  resolveBrokenSymlinks?: boolean
 }
 
 export type ContainerExistsOpts = {
@@ -820,6 +817,13 @@ export type ContainerExportOpts = {
    * Replace "${VAR}" or "$VAR" in the value of path according to the current environment variables defined in the container (e.g. "/$VAR/foo").
    */
   expand?: boolean
+
+  /**
+   * Clamp the image's timestamps to this time, so that rebuilding unchanged files produces identical layers.
+   * 
+   * Formatted in seconds following Unix epoch (e.g., 1672531199). File timestamps in every layer and the image's creation times that are later than this are set to it, as with BuildKit's rewrite-timestamp and SOURCE_DATE_EPOCH. Every layer is rewritten, so this costs time on each export.
+   */
+  sourceDateEpoch?: number
 }
 
 export type ContainerExportImageOpts = {
@@ -843,6 +847,13 @@ export type ContainerExportImageOpts = {
    * Defaults to OCI, which is largely compatible with most recent container runtimes, but Docker may be needed for older runtimes without OCI support.
    */
   mediaTypes?: ImageMediaTypes
+
+  /**
+   * Clamp the image's timestamps to this time, so that rebuilding unchanged files produces identical layers.
+   * 
+   * Formatted in seconds following Unix epoch (e.g., 1672531199). File timestamps in every layer and the image's creation times that are later than this are set to it, as with BuildKit's rewrite-timestamp and SOURCE_DATE_EPOCH. Every layer is rewritten, so this costs time on each export.
+   */
+  sourceDateEpoch?: number
 }
 
 export type ContainerFileOpts = {
@@ -875,7 +886,7 @@ export type ContainerFromOpts = {
   /**
    * Allow HTTPS registry communication without verifying the server certificate.
    */
-  insecureSkipTLSVerify?: boolean
+  insecureSkipTlsVerify?: boolean
 
   /**
    * Ignore the workspace lockfile for this lookup.
@@ -957,7 +968,14 @@ export type ContainerPublishOpts = {
   /**
    * Allow HTTPS registry communication without verifying the server certificate.
    */
-  insecureSkipTLSVerify?: boolean
+  insecureSkipTlsVerify?: boolean
+
+  /**
+   * Clamp the image's timestamps to this time, so that rebuilding unchanged files produces identical layers.
+   * 
+   * Formatted in seconds following Unix epoch (e.g., 1672531199). File timestamps in every layer and the image's creation times that are later than this are set to it, as with BuildKit's rewrite-timestamp and SOURCE_DATE_EPOCH. Every layer is rewritten, so this costs time on each export.
+   */
+  sourceDateEpoch?: number
 }
 
 export type ContainerShellOpts = {
@@ -1226,6 +1244,15 @@ export type ContainerWithExecOpts = {
    * Only use this if you specifically need the command to be pid 1 in the container. Otherwise it may result in unexpected behavior. If you're not sure, you don't need this.
    */
   noInit?: boolean
+
+  /**
+   * Let the command, and the processes it starts, use the Linux kernel's transparent huge pages. Large-memory programs such as compilers can run faster with them, at some cost in memory.
+   * 
+   * Without this, a command gets huge pages only for memory its own program asks huge pages for, as on a host set to "madvise". That only matters on hosts with Linux 6.18 or later whose transparent huge pages are set to "always" (/sys/kernel/mm/transparent_hugepage/enabled, or a size under /sys/kernel/mm/transparent_hugepage/hugepages-*). With the usual default settings, this changes nothing. On older kernels, commands get what the host's settings give them, whether they set this or not.
+   * 
+   * It isn't part of the exec's cache key: an exec that differs from a cached one only in this setting reuses the cached result, whichever setting produced it.
+   */
+  transparentHugePages?: boolean
 }
 
 export type ContainerWithExposedPortOpts = {
@@ -1380,6 +1407,13 @@ export type ContainerWithMountedFileOpts = {
    * Mount the file read-only.
    */
   readOnly?: boolean
+}
+
+export type ContainerWithMountedFilesOpts = {
+  /**
+   * Replace "${VAR}" or "$VAR" in the value of path according to the current environment variables defined in the container (e.g. "/$VAR/lib").
+   */
+  expand?: boolean
 }
 
 export type ContainerWithMountedSecretOpts = {
@@ -1693,6 +1727,13 @@ export type DirectoryAsWorkspaceOpts = {
   cwd?: string
 }
 
+export type DirectoryDirectoryOpts = {
+  /**
+   * Repair symlinks that directory selection would break. Copy targets from this directory into the result. Preserve working relative links and links that already have no target.
+   */
+  resolveBrokenSymlinks?: boolean
+}
+
 export type DirectoryDockerBuildOpts = {
   /**
    * Path to the Dockerfile to use (e.g., "frontend.Dockerfile").
@@ -1954,6 +1995,47 @@ export type DirectoryWithPatchFileOpts = {
   onConflict?: PatchConflict
 }
 
+export type EngineCacheEntrySetOpts = {
+  key?: string
+}
+
+export type EngineCachePruneOpts = {
+  /**
+   * Use enabled engine-wide default disk and structural policies. If no default disk policy is enabled, the disk stage falls back to pruning all releasable disk-cache entries. If false, explicit options select stages; with no options, all releasable disk-cache entries are pruned.
+   */
+  useDefaultPolicy?: boolean
+
+  /**
+   * Override the maximum disk space to keep before pruning (e.g. "200GB" or "80%").
+   */
+  maxUsedSpace?: string
+
+  /**
+   * Override the minimum disk space to retain during pruning (e.g. "500GB" or "10%").
+   */
+  reservedSpace?: string
+
+  /**
+   * Override the minimum free disk space target during pruning (e.g. "20GB" or "20%").
+   */
+  minFreeSpace?: string
+
+  /**
+   * Override the target disk space to keep after pruning (e.g. "200GB" or "50%").
+   */
+  targetSpace?: string
+
+  /**
+   * Override the maximum structural metadata estimate in absolute bytes. Explicit values must be positive; the configured/default value is used when omitted.
+   */
+  maxEstimatedBytes?: number
+
+  /**
+   * Override the structural metadata estimate to target in absolute bytes. Explicit values must be positive and lower than the resolved maximum; the configured/default value is used when omitted.
+   */
+  targetEstimatedBytes?: number
+}
+
 export type EnvFileGetOpts = {
   /**
    * Return the value exactly as written to the file. No quote removal or variable expansion
@@ -2057,6 +2139,29 @@ export type FileExportOpts = {
   allowParentDirPath?: boolean
 }
 
+export type FileExtractOpts = {
+  /**
+   * Remove this many leading elements from each entry's path, as tar --strip-components does.
+   * 
+   * Entries with no more elements than this are skipped.
+   */
+  stripComponents?: number
+
+  /**
+   * If set, only entries matching one of these glob patterns, or in a directory that does, are extracted (e.g., ["src/", "*.go"]).
+   * 
+   * Patterns match entry paths after stripComponents is applied.
+   */
+  include?: string[]
+
+  /**
+   * If set, entries matching one of these glob patterns, or in a directory that does, are not extracted (e.g., ["**\/testdata", "**\/*_test.go"]).
+   * 
+   * Patterns match entry paths after stripComponents is applied.
+   */
+  exclude?: string[]
+}
+
 export type FileSearchOpts = {
   /**
    * Interpret the pattern as a literal string instead of a regular expression.
@@ -2099,6 +2204,13 @@ export type FileSearchOpts = {
   limit?: number
   paths?: string[]
   globs?: string[]
+}
+
+export type FileSyncOpts = {
+  /**
+   * Also key the file by its content, so that what consumes it is cached across any two recipes that produce the same file. This hashes the file unless it already has a content key.
+   */
+  keyByContent?: boolean
 }
 
 export type FileWithReplacedOpts = {
@@ -2242,9 +2354,9 @@ export type FunctionWithDeprecatedOpts = {
  * The behavior configured for function result caching.
  */
 export enum FunctionCachePolicy {
-  Default = "Default",
-  Never = "Never",
-  PerSession = "PerSession",
+  Default = "DEFAULT",
+  Never = "NEVER",
+  PerSession = "PER_SESSION",
 }
 
 /**
@@ -2254,11 +2366,11 @@ export enum FunctionCachePolicy {
 export function FunctionCachePolicyValueToName(value: FunctionCachePolicy): string {
   switch (value) {
     case FunctionCachePolicy.Default:
-      return "Default"
+      return "DEFAULT"
     case FunctionCachePolicy.Never:
-      return "Never"
+      return "NEVER"
     case FunctionCachePolicy.PerSession:
-      return "PerSession"
+      return "PER_SESSION"
     default:
       return value
   }
@@ -2270,11 +2382,11 @@ export function FunctionCachePolicyValueToName(value: FunctionCachePolicy): stri
  */
 export function FunctionCachePolicyNameToValue(name: string): FunctionCachePolicy {
   switch (name) {
-    case "Default":
+    case "DEFAULT":
       return FunctionCachePolicy.Default
-    case "Never":
+    case "NEVER":
       return FunctionCachePolicy.Never
-    case "PerSession":
+    case "PER_SESSION":
       return FunctionCachePolicy.PerSession
     default:
       return name as FunctionCachePolicy
@@ -2424,7 +2536,7 @@ export type GitRefPushOpts = {
   /**
    * Optional lease: a full lowercase object ID allows replacement only if the remote ref still has that value. Checked even for up-to-date pushes. Empty or omitted uses normal non-force rules, creating the ref if it does not exist.
    */
-  expectedRemoteSHA?: string
+  expectedRemoteSha?: string
 }
 
 export type GitRefTreeOpts = {
@@ -2553,6 +2665,66 @@ export type GitRepositoryWithRemoteOpts = {
   pushUrl?: string
 }
 
+export type HostDirectoryOpts = {
+  /**
+   * Exclude artifacts that match the given pattern (e.g., ["node_modules/", ".git*"]).
+   */
+  exclude?: string[]
+
+  /**
+   * Include only artifacts that match the given pattern (e.g., ["app/", "package.*"]).
+   */
+  include?: string[]
+
+  /**
+   * If true, the directory will always be reloaded from the host.
+   */
+  noCache?: boolean
+
+  /**
+   * Apply .gitignore filter rules inside the directory
+   */
+  gitignore?: boolean
+}
+
+export type HostFileOpts = {
+  /**
+   * If true, the file will always be reloaded from the host.
+   */
+  noCache?: boolean
+}
+
+export type HostFindUpOpts = {
+  noCache?: boolean
+}
+
+export type HostServiceOpts = {
+  /**
+   * Upstream host to forward traffic to.
+   */
+  host?: string
+}
+
+export type HostTunnelOpts = {
+  /**
+   * Map each service port to the same port on the host, as if the service were running natively.
+   * 
+   * Note: enabling may result in port conflicts.
+   */
+  native?: boolean
+
+  /**
+   * Configure explicit port forwarding rules for the tunnel.
+   * 
+   * If a port's frontend is unspecified or 0, a random port will be chosen by the host.
+   * 
+   * If no ports are given, all of the service's ports are forwarded. If native is true, each port maps to the same port on the host. If native is false, each port maps to a random port chosen by the host.
+   * 
+   * If ports are given and native is true, the ports are additive.
+   */
+  ports?: PortForward[]
+}
+
 /**
  * A unique identifier for an object.
  */
@@ -2623,11 +2795,10 @@ export function IdentifierWordKindNameToValue(name: string): IdentifierWordKind 
  * Compression algorithm to use for image layers.
  */
 export enum ImageLayerCompression {
-  EStarGz = "EStarGZ",
-  Estargz = ImageLayerCompression.EStarGz,
-  Gzip = "Gzip",
-  Uncompressed = "Uncompressed",
-  Zstd = "Zstd",
+  Estargz = "ESTARGZ",
+  Gzip = "GZIP",
+  Uncompressed = "UNCOMPRESSED",
+  Zstd = "ZSTD",
 }
 
 /**
@@ -2636,14 +2807,14 @@ export enum ImageLayerCompression {
  */
 export function ImageLayerCompressionValueToName(value: ImageLayerCompression): string {
   switch (value) {
-    case ImageLayerCompression.EStarGz:
-      return "EStarGZ"
+    case ImageLayerCompression.Estargz:
+      return "ESTARGZ"
     case ImageLayerCompression.Gzip:
-      return "Gzip"
+      return "GZIP"
     case ImageLayerCompression.Uncompressed:
-      return "Uncompressed"
+      return "UNCOMPRESSED"
     case ImageLayerCompression.Zstd:
-      return "Zstd"
+      return "ZSTD"
     default:
       return value
   }
@@ -2655,13 +2826,13 @@ export function ImageLayerCompressionValueToName(value: ImageLayerCompression): 
  */
 export function ImageLayerCompressionNameToValue(name: string): ImageLayerCompression {
   switch (name) {
-    case "EStarGZ":
-      return ImageLayerCompression.EStarGz
-    case "Gzip":
+    case "ESTARGZ":
+      return ImageLayerCompression.Estargz
+    case "GZIP":
       return ImageLayerCompression.Gzip
-    case "Uncompressed":
+    case "UNCOMPRESSED":
       return ImageLayerCompression.Uncompressed
-    case "Zstd":
+    case "ZSTD":
       return ImageLayerCompression.Zstd
     default:
       return name as ImageLayerCompression
@@ -2671,10 +2842,8 @@ export function ImageLayerCompressionNameToValue(name: string): ImageLayerCompre
  * Mediatypes to use in published or exported image metadata.
  */
 export enum ImageMediaTypes {
-  Docker = "DockerMediaTypes",
-  DockerMediaTypes = ImageMediaTypes.Docker,
-  Oci = "OCIMediaTypes",
-  OciMediaTypes = ImageMediaTypes.Oci,
+  Docker = "DOCKER",
+  OCI = "OCI",
 }
 
 /**
@@ -2685,7 +2854,7 @@ export function ImageMediaTypesValueToName(value: ImageMediaTypes): string {
   switch (value) {
     case ImageMediaTypes.Docker:
       return "DOCKER"
-    case ImageMediaTypes.Oci:
+    case ImageMediaTypes.OCI:
       return "OCI"
     default:
       return value
@@ -2701,7 +2870,7 @@ export function ImageMediaTypesNameToValue(name: string): ImageMediaTypes {
     case "DOCKER":
       return ImageMediaTypes.Docker
     case "OCI":
-      return ImageMediaTypes.Oci
+      return ImageMediaTypes.OCI
     default:
       return name as ImageMediaTypes
   }
@@ -3162,6 +3331,17 @@ export type ModuleServeOpts = {
   entrypoint?: boolean
 }
 
+export type ModuleSourceClientSchemaIntrospectionJSONOpts = {
+  /**
+   * The engine version of the client the schema is generated for, e.g. the engineVersion of the module that depends on this one: core is described as that client sees it, capped at this engine's version.
+   * 
+   * This module is still loaded at the engine version it declares, and so named by its own naming rules, as the engine serves it to such a client. Defaults to this module's own engine version.
+   * 
+   * Use this rather than withEngineVersion, which makes this module declare another version and so changes its names.
+   */
+  clientVersion?: string
+}
+
 /**
  * Experimental features of a module
  */
@@ -3243,12 +3423,26 @@ export function ModuleSourceKindNameToValue(name: string): ModuleSourceKind {
       return name as ModuleSourceKind
   }
 }
+export type NamingFormatIdentifiersOpts = {
+  /**
+   * How to write acronyms and terms where a word starts with a capital.
+   */
+  acronyms?: AcronymStyle
+}
+
+export type NamingModuleOpts = {
+  /**
+   * The module's original name, when it's loaded under another (as a dependency alias): its main object and namespaced type names are spelled after it. Defaults to name.
+   */
+  originalName?: string
+}
+
 /**
  * Transport layer network protocol associated to a port.
  */
 export enum NetworkProtocol {
-  Tcp = "TCP",
-  Udp = "UDP",
+  TCP = "TCP",
+  UDP = "UDP",
 }
 
 /**
@@ -3257,9 +3451,9 @@ export enum NetworkProtocol {
  */
 export function NetworkProtocolValueToName(value: NetworkProtocol): string {
   switch (value) {
-    case NetworkProtocol.Tcp:
+    case NetworkProtocol.TCP:
       return "TCP"
-    case NetworkProtocol.Udp:
+    case NetworkProtocol.UDP:
       return "UDP"
     default:
       return value
@@ -3273,9 +3467,9 @@ export function NetworkProtocolValueToName(value: NetworkProtocol): string {
 export function NetworkProtocolNameToValue(name: string): NetworkProtocol {
   switch (name) {
     case "TCP":
-      return NetworkProtocol.Tcp
+      return NetworkProtocol.TCP
     case "UDP":
-      return NetworkProtocol.Udp
+      return NetworkProtocol.UDP
     default:
       return name as NetworkProtocol
   }
@@ -3410,6 +3604,13 @@ export type ClientCurrentTypeDefsOpts = {
   hideCore?: boolean
 }
 
+export type ClientEngineVolumeOpts = {
+  /**
+   * Optional existing subdirectory within the volume payload to mount.
+   */
+  subdir?: string
+}
+
 export type ClientEnvFileOpts = {
   /**
    * Replace "${VAR}" or "$VAR" with the value of other vars
@@ -3424,18 +3625,6 @@ export type ClientFileOpts = {
    * Permissions of the new file. Example: 0600
    */
   permissions?: number
-}
-
-export type ClientFormatIdentifiersOpts = {
-  /**
-   * How to write acronyms and terms where a word starts with a capital.
-   */
-  acronyms?: AcronymStyle
-
-  /**
-   * The engine version whose naming dictionary to parse the names with, e.g. the __schemaVersion of a schema being generated. Defaults to the caller's engine version.
-   */
-  version?: string
 }
 
 export type ClientGitOpts = {
@@ -3477,7 +3666,7 @@ export type ClientGitOpts = {
   experimentalServiceHost?: Service
 }
 
-export type ClientHttpOpts = {
+export type ClientHTTPOpts = {
   /**
    * File name to use for the file. Defaults to the last part of the URL.
    */
@@ -3543,6 +3732,13 @@ export type ClientModuleSourceOpts = {
   requireKind?: ModuleSourceKind
 }
 
+export type ClientNamingOpts = {
+  /**
+   * The engine version to answer for, e.g. the engine version a module declares. Defaults to the caller's. Normalized as a module's is: a version past the engine's is capped at the engine's own.
+   */
+  version?: string
+}
+
 export type ClientSecretOpts = {
   /**
    * If set, the given string will be used as the cache key for this secret. This means that any secrets with the same cache key will be considered equivalent in terms of cache lookups, even if they have different URIs or plaintext values.
@@ -3561,12 +3757,39 @@ export type ClientServeModuleOpts = {
   refPin?: string
 }
 
+export type ClientSSHFSVolumeOpts = {
+  /**
+   * known_hosts material used to verify the remote host key. Required unless insecureSkipHostKeyCheck is true.
+   */
+  knownHosts?: Secret
+
+  /**
+   * Optional cache equivalence key. If set, volumes with the same cacheKey may be considered equivalent for cache lookups, still subject to their resource dependencies.
+   */
+  cacheKey?: string
+
+  /**
+   * Disable SSH host key verification. This is insecure and must be explicitly opted into.
+   */
+  insecureSkipHostKeyCheck?: boolean
+
+  /**
+   * Service to use as the SSHFS network endpoint while verifying the original host key.
+   */
+  experimentalServiceHost?: Service
+
+  /**
+   * Resolve symlinks on the remote host, so they appear as the files and directories they point to. Without it, absolute symlinks and symlinks containing ".." can't be read. With it, creating a symlink in the volume fails.
+   */
+  followSymlinks?: boolean
+}
+
 /**
  * Transport protocol to use for registry operations.
  */
 export enum RegistryProtocol {
-  Http = "HTTP",
-  Https = "HTTPS",
+  HTTP = "HTTP",
+  HTTPS = "HTTPS",
 }
 
 /**
@@ -3575,9 +3798,9 @@ export enum RegistryProtocol {
  */
 export function RegistryProtocolValueToName(value: RegistryProtocol): string {
   switch (value) {
-    case RegistryProtocol.Http:
+    case RegistryProtocol.HTTP:
       return "HTTP"
-    case RegistryProtocol.Https:
+    case RegistryProtocol.HTTPS:
       return "HTTPS"
     default:
       return value
@@ -3591,9 +3814,9 @@ export function RegistryProtocolValueToName(value: RegistryProtocol): string {
 export function RegistryProtocolNameToValue(name: string): RegistryProtocol {
   switch (name) {
     case "HTTP":
-      return RegistryProtocol.Http
+      return RegistryProtocol.HTTP
     case "HTTPS":
-      return RegistryProtocol.Https
+      return RegistryProtocol.HTTPS
     default:
       return name as RegistryProtocol
   }
@@ -4283,7 +4506,7 @@ export type WorkspaceWithResetOpts = {
   hard?: boolean
 }
 
-export type WorkspaceWithSdkOpts = {
+export type WorkspaceWithSDKOpts = {
   /**
    * Override name for the installed SDK entry.
    */
@@ -4369,7 +4592,7 @@ export type WorkspaceWithoutModuleOpts = {
   here?: boolean
 }
 
-export type WorkspaceWithoutSdkOpts = {
+export type WorkspaceWithoutSDKOpts = {
   /**
    * Write to the workspace config directory at the workspace cwd.
    */
@@ -4675,6 +4898,17 @@ export class Address extends BaseClient {
 
     
     return response
+  }
+
+  /**
+   * Load a volume from the address.
+   */
+  volume = (): Volume => {
+
+    const ctx = this._ctx.select(
+      "volume",
+    )
+    return new Volume(ctx)
   }
 
   /**
@@ -5356,7 +5590,7 @@ export class Artifact extends BaseClient {
    * @param opts.typeAssertion Include the artifact type in the scheme: dag+container://.
    */
   uri = async (
-    opts?: ArtifactUriOpts): Promise<string> => {
+    opts?: ArtifactURIOpts): Promise<string> => {
     if (this._uri) {
       return this._uri
     }
@@ -5818,86 +6052,8 @@ export class ArtifactPath extends BaseClient {
   }
 }
 
-
-export class ArtifactResult extends BaseClient {
-  private readonly _id?: ID | undefined = undefined
-
-  /**
-   * Constructor is used for internal usage only, do not create object from it.
-   */
-   constructor(
-    ctx?: Context,
-     _id?: ID,
-   ) {
-     super(ctx)
-
-     this._id = _id
-   }
-
-  /**
-   * A unique identifier for this ArtifactResult.
-   */
-  id = async (): Promise<ID> => {
-    if (this._id) {
-      return this._id
-    }
-
-    const ctx = this._ctx.select(
-      "id",
-    )
-
-    const response: Awaited<ID> = await ctx.execute()
-
-    
-    return response
-  }
-
-  /**
-   * The artifact that was evaluated.
-   */
-  artifact = (): Artifact => {
-
-    const ctx = this._ctx.select(
-      "artifact",
-    )
-    return new Artifact(ctx)
-  }
-
-  /**
-   * The evaluation failure, if any.
-   */
-  error = async (): Promise<Error | null> => {
-    const ctx = this._ctx.select(
-      "error",
-    ).select("id")
-
-    const response: Awaited<string | null> = await ctx.execute()
-
-    if (response === null) {
-      return null
-    }
-    return new Error(ctx.copy().selectNode(response, "Error"))
-  }
-
-  /**
-   * The evaluated value, or null when evaluation failed.
-   */
-  value = async (): Promise<Node | null> => {
-    const ctx = this._ctx.select(
-      "value",
-    ).select("id")
-
-    const response: Awaited<string | null> = await ctx.execute()
-
-    if (response === null) {
-      return null
-    }
-    return new _NodeClient(ctx.copy().selectNode(response, "Node"))
-  }
-}
-
 /**
- * An immutable selection of workspace artifacts. Listed types, dimensions, and keys use OR; chained filters use AND. Empty alternatives match nothing; unknown names match nothing but module load failures. Filters never change addresses or dimension identifiers. Module keys match a module's configured or kebab-case name. A module that failed to load has no schema, so its load failure stands in for whatever it would hold: a filter keeps it when the module could hold something the filter selects, and an exclusion drops it only by its own address, such as <module>/** or ?module=<module>.
+ * A selection of workspace artifacts and their immutable collection view. Collection key filters replace collection references with subsets. Static filters change only membership. Listed types, dimensions, and keys use OR; chained filters use AND. Empty alternatives match nothing; unknown names match nothing but module load failures. Filters never change addresses or dimension identifiers. Module keys match a module's configured or kebab-case name. A module that failed to load has no schema, so its load failure stands in for whatever it would hold: a filter keeps it when the module could hold something the filter selects, and an exclusion drops it only by its own address, such as <module>/** or ?module=<module>.
  */
 export class Artifacts extends BaseClient {
   private readonly _id?: ID | undefined = undefined
@@ -6092,7 +6248,7 @@ export class Artifacts extends BaseClient {
   }
 
   /**
-   * Keep artifacts with any listed key in this dimension.
+   * Keep artifacts with any listed key in this dimension. Replace collection references with matching subsets. Skip absent keys and leave the source view unchanged.
    */
   filterDimensionKeys = (dimension: string, keys: string[]): Artifacts => {
 
@@ -6209,7 +6365,7 @@ export class Artifacts extends BaseClient {
   }
 
   /**
-   * Enumerate complete artifacts without evaluating their values.
+   * List artifact descriptions with their collection view. Discover collection keys without evaluating leaf values.
    */
   items = async (): Promise<Artifact[]> => {
     type items = {
@@ -6315,42 +6471,7 @@ export class Artifacts extends BaseClient {
   }
 
   /**
-   * Evaluate the selection in parallel, retaining each result and error.
-   * @param opts.failFast Cancel remaining work after the first failure.
-   * @param opts.arguments Field arguments applied to each artifact, as a JSON object.
-   * @param opts.maxConcurrency Evaluate at most this many artifacts at once on this engine; the rest wait. Checks that scale out to cloud engines are not counted. 0 means no limit.
-   */
-  values = async (
-    opts?: ArtifactsValuesOpts): Promise<ArtifactResult[]> => {
-    type values = {
-      id: ID
-    }
-
-    const ctx = this._ctx.select(
-      "values",
-      { ...opts},
-    ).select("id")
-
-    const response: Awaited<values[]> = await ctx.execute()
-
-    
-    return response.map((r) => new ArtifactResult(ctx.copy().selectNode(r.id, "ArtifactResult")))
-  }
-
-  /**
-   * Combine two selections, keeping each workspace address once. Different addresses remain distinct even if they return the same object.
-   */
-  withArtifacts = (artifacts: Artifacts): Artifacts => {
-
-    const ctx = this._ctx.select(
-      "withArtifacts",
-      { artifacts },
-    )
-    return new Artifacts(ctx)
-  }
-
-  /**
-   * Remove artifacts selected by a DAG address.
+   * Remove artifacts selected by a DAG address. Retain the collection view.
    */
   withoutUri = (uri: string): Artifacts => {
 
@@ -6864,7 +6985,7 @@ export class ClientFilesyncMirror extends BaseClient {
  */
 export class Cloud extends BaseClient {
   private readonly _id?: ID | undefined = undefined
-  private readonly _traceURL?: string | undefined = undefined
+  private readonly _traceUrl?: string | undefined = undefined
 
   /**
    * Constructor is used for internal usage only, do not create object from it.
@@ -6872,12 +6993,12 @@ export class Cloud extends BaseClient {
    constructor(
     ctx?: Context,
      _id?: ID,
-     _traceURL?: string,
+     _traceUrl?: string,
    ) {
      super(ctx)
 
      this._id = _id
-     this._traceURL = _traceURL
+     this._traceUrl = _traceUrl
    }
 
   /**
@@ -6901,13 +7022,13 @@ export class Cloud extends BaseClient {
   /**
    * The trace URL for the current session
    */
-  traceURL = async (): Promise<string> => {
-    if (this._traceURL) {
-      return this._traceURL
+  traceUrl = async (): Promise<string> => {
+    if (this._traceUrl) {
+      return this._traceUrl
     }
 
     const ctx = this._ctx.select(
-      "traceURL",
+      "traceUrl",
     )
 
     const response: Awaited<string> = await ctx.execute()
@@ -7012,22 +7133,6 @@ export class CollectionTypeDef extends BaseClient {
 
     
     return response
-  }
-
-  /**
-   * The type of batch operations, or null when there are none.
-   */
-  batchType = async (): Promise<TypeDef | null> => {
-    const ctx = this._ctx.select(
-      "batchType",
-    ).select("id")
-
-    const response: Awaited<string | null> = await ctx.execute()
-
-    if (response === null) {
-      return null
-    }
-    return new TypeDef(ctx.copy().selectNode(response, "TypeDef"))
   }
 
   /**
@@ -7309,6 +7414,9 @@ export class Container extends BaseClient {
    * @param opts.mediaTypes Use the specified media types for the image's layers.
    * 
    * Defaults to OCI, which is largely compatible with most recent container runtimes, but Docker may be needed for older runtimes without OCI support.
+   * @param opts.sourceDateEpoch Clamp the image's timestamps to this time, so that rebuilding unchanged files produces identical layers.
+   * 
+   * Formatted in seconds following Unix epoch (e.g., 1672531199). File timestamps in every layer and the image's creation times that are later than this are set to it, as with BuildKit's rewrite-timestamp and SOURCE_DATE_EPOCH. Every layer is rewritten, so this costs time on each export.
    */
   asTarball = (opts?: ContainerAsTarballOpts): File => {
 	const metadata = {
@@ -7364,6 +7472,7 @@ export class Container extends BaseClient {
    * Mounts are included.
    * @param path The path of the directory to retrieve (e.g., "./src").
    * @param opts.expand Replace "${VAR}" or "$VAR" in the value of path according to the current environment variables defined in the container (e.g. "/$VAR/foo").
+   * @param opts.resolveBrokenSymlinks Repair symlinks that directory selection would break. Resolve targets across the root filesystem and directory or file mounts. Preserve working relative links and links that already have no target. Cache, volume, tmpfs, secret, and socket mounts cause an error if selection, a resolved link, or mount target resolution needs their contents.
    */
   directory = (path: string, opts?: ContainerDirectoryOpts): Directory => {
 
@@ -7494,12 +7603,12 @@ export class Container extends BaseClient {
    * Configures all available GPUs on the host to be accessible to this container.
    * 
    * This currently works for Nvidia devices only.
-   * @deprecated Use "withGPU" instead.
+   * @deprecated Use "withGpu" instead.
    */
-  experimentalWithAllGPUs = (): Container => {
+  experimentalWithAllGpus = (): Container => {
 
     const ctx = this._ctx.select(
-      "experimentalWithAllGPUs",
+      "experimentalWithAllGpus",
     )
     return new Container(ctx)
   }
@@ -7509,12 +7618,12 @@ export class Container extends BaseClient {
    * 
    * This currently works for Nvidia devices only.
    * @param devices List of devices to be accessible to this container.
-   * @deprecated Use "withGPU" instead, which exposes all GPUs available on the host.
+   * @deprecated Use "withGpu" instead, which exposes all GPUs available on the host.
    */
-  experimentalWithGPU = (devices: string[]): Container => {
+  experimentalWithGpu = (devices: string[]): Container => {
 
     const ctx = this._ctx.select(
-      "experimentalWithGPU",
+      "experimentalWithGpu",
       { devices },
     )
     return new Container(ctx)
@@ -7537,6 +7646,9 @@ export class Container extends BaseClient {
    * 
    * Defaults to OCI, which is largely compatible with most recent container runtimes, but Docker may be needed for older runtimes without OCI support.
    * @param opts.expand Replace "${VAR}" or "$VAR" in the value of path according to the current environment variables defined in the container (e.g. "/$VAR/foo").
+   * @param opts.sourceDateEpoch Clamp the image's timestamps to this time, so that rebuilding unchanged files produces identical layers.
+   * 
+   * Formatted in seconds following Unix epoch (e.g., 1672531199). File timestamps in every layer and the image's creation times that are later than this are set to it, as with BuildKit's rewrite-timestamp and SOURCE_DATE_EPOCH. Every layer is rewritten, so this costs time on each export.
    */
   export = async (path: string, 
     opts?: ContainerExportOpts): Promise<string> => {
@@ -7572,6 +7684,9 @@ export class Container extends BaseClient {
    * @param opts.mediaTypes Use the specified media types for the exported image's layers.
    * 
    * Defaults to OCI, which is largely compatible with most recent container runtimes, but Docker may be needed for older runtimes without OCI support.
+   * @param opts.sourceDateEpoch Clamp the image's timestamps to this time, so that rebuilding unchanged files produces identical layers.
+   * 
+   * Formatted in seconds following Unix epoch (e.g., 1672531199). File timestamps in every layer and the image's creation times that are later than this are set to it, as with BuildKit's rewrite-timestamp and SOURCE_DATE_EPOCH. Every layer is rewritten, so this costs time on each export.
    */
   exportImage = async (name: string, 
     opts?: ContainerExportImageOpts): Promise<void> => {
@@ -7642,7 +7757,7 @@ export class Container extends BaseClient {
    * @param opts.protocol Protocol to use for registry communication.
    * 
    * Defaults to "HTTPS". Use "HTTP" only for plain HTTP registries.
-   * @param opts.insecureSkipTLSVerify Allow HTTPS registry communication without verifying the server certificate.
+   * @param opts.insecureSkipTlsVerify Allow HTTPS registry communication without verifying the server certificate.
    * @param opts.noLock Ignore the workspace lockfile for this lookup.
    */
   from = (address: string, opts?: ContainerFromOpts): Container => {
@@ -7825,7 +7940,10 @@ export class Container extends BaseClient {
    * @param opts.protocol Protocol to use for registry communication.
    * 
    * Defaults to "HTTPS". Use "HTTP" only for plain HTTP registries.
-   * @param opts.insecureSkipTLSVerify Allow HTTPS registry communication without verifying the server certificate.
+   * @param opts.insecureSkipTlsVerify Allow HTTPS registry communication without verifying the server certificate.
+   * @param opts.sourceDateEpoch Clamp the image's timestamps to this time, so that rebuilding unchanged files produces identical layers.
+   * 
+   * Formatted in seconds following Unix epoch (e.g., 1672531199). File timestamps in every layer and the image's creation times that are later than this are set to it, as with BuildKit's rewrite-timestamp and SOURCE_DATE_EPOCH. Every layer is rewritten, so this costs time on each export.
    */
   publish = async (address: string, 
     opts?: ContainerPublishOpts): Promise<string> => {
@@ -8190,6 +8308,11 @@ export class Container extends BaseClient {
    * @param opts.noInit Skip the automatic init process injected into containers by default.
    * 
    * Only use this if you specifically need the command to be pid 1 in the container. Otherwise it may result in unexpected behavior. If you're not sure, you don't need this.
+   * @param opts.transparentHugePages Let the command, and the processes it starts, use the Linux kernel's transparent huge pages. Large-memory programs such as compilers can run faster with them, at some cost in memory.
+   * 
+   * Without this, a command gets huge pages only for memory its own program asks huge pages for, as on a host set to "madvise". That only matters on hosts with Linux 6.18 or later whose transparent huge pages are set to "always" (/sys/kernel/mm/transparent_hugepage/enabled, or a size under /sys/kernel/mm/transparent_hugepage/hugepages-*). With the usual default settings, this changes nothing. On older kernels, commands get what the host's settings give them, whether they set this or not.
+   * 
+   * It isn't part of the exec's cache key: an exec that differs from a cached one only in this setting reuses the cached result, whichever setting produced it.
    */
   withExec = (args: string[], opts?: ContainerWithExecOpts): Container => {
 	const metadata = {
@@ -8279,10 +8402,10 @@ export class Container extends BaseClient {
    * 
    * This currently works with NVIDIA devices only, and requires the engine to run with GPU support enabled.
    */
-  withGPU = (): Container => {
+  withGpu = (): Container => {
 
     const ctx = this._ctx.select(
-      "withGPU",
+      "withGpu",
     )
     return new Container(ctx)
   }
@@ -8370,6 +8493,23 @@ export class Container extends BaseClient {
     const ctx = this._ctx.select(
       "withMountedFile",
       { path, source, ...opts },
+    )
+    return new Container(ctx)
+  }
+
+  /**
+   * Retrieves this container plus the given files mounted read-only in a directory at the given path.
+   * 
+   * Each file appears under the base name of its path. The directory holds nothing else, and nothing can be written to it.
+   * @param path Location of the directory holding the files (e.g., "/work/lib").
+   * @param sources Identifiers of the files to mount. Two files with the same base name are an error.
+   * @param opts.expand Replace "${VAR}" or "$VAR" in the value of path according to the current environment variables defined in the container (e.g. "/$VAR/lib").
+   */
+  withMountedFiles = (path: string, sources: File[], opts?: ContainerWithMountedFilesOpts): Container => {
+
+    const ctx = this._ctx.select(
+      "withMountedFiles",
+      { path, sources, ...opts },
     )
     return new Container(ctx)
   }
@@ -8984,6 +9124,20 @@ export class CurrentModule extends BaseClient {
   }
 
   /**
+   * The names the engine gives this module's own declarations: the same as its source's ModuleSource.naming, for module runtimes, which have no ModuleSource.
+   * 
+   * It answers for the module under its own name (ModuleSource.moduleName), by the naming rules of the version the module is named by. A workspace or toolchain that loads the module under another name namespaces its types under that name instead, which this doesn't reflect.
+   * @experimental
+   */
+  naming = (): ModuleNaming => {
+
+    const ctx = this._ctx.select(
+      "naming",
+    )
+    return new ModuleNaming(ctx)
+  }
+
+  /**
    * The directory containing the module's source code loaded into the engine (plus any generated code that may have been created).
    */
   source = (): Directory => {
@@ -9358,12 +9512,13 @@ export class Directory extends BaseClient {
   /**
    * Retrieves a directory at the given path.
    * @param path Location of the directory to retrieve. Example: "/src"
+   * @param opts.resolveBrokenSymlinks Repair symlinks that directory selection would break. Copy targets from this directory into the result. Preserve working relative links and links that already have no target.
    */
-  directory = (path: string): Directory => {
+  directory = (path: string, opts?: DirectoryDirectoryOpts): Directory => {
 
     const ctx = this._ctx.select(
       "directory",
-      { path },
+      { path, ...opts },
     )
     return new Directory(ctx)
   }
@@ -9779,6 +9934,23 @@ export class Directory extends BaseClient {
   }
 
   /**
+   * Retrieves this directory, declared as made for the given platform.
+   * 
+   * Declare a result whose contents are the same whichever platform made them, such as a Go package compiled for a platform by any platform's Go toolchain. An engine of another platform that makes the same directory for the same platform then finds this one, and the other way around.
+   * 
+   * The contents are not checked: a declared result that depends on the platform it was made on can be found where it doesn't belong.
+   * @param platform The platform the directory's contents are for (e.g., "linux/arm64").
+   */
+  withPlatform = (platform: Platform): Directory => {
+
+    const ctx = this._ctx.select(
+      "withPlatform",
+      { platform },
+    )
+    return new Directory(ctx)
+  }
+
+  /**
    * Return a snapshot with a symlink
    * @param target Location of the file or directory to link to (e.g., "/existing/file").
    * @param linkName Location where the symbolic link will be created (e.g., "/new-file-link").
@@ -9853,6 +10025,546 @@ export class Directory extends BaseClient {
    */
   with = (arg: (param: Directory) => Directory) => {
     return arg(this)
+  }
+}
+
+/**
+ * The Dagger engine configuration and state
+ */
+export class Engine extends BaseClient {
+  private readonly _id?: ID | undefined = undefined
+  private readonly _name?: string | undefined = undefined
+
+  /**
+   * Constructor is used for internal usage only, do not create object from it.
+   */
+   constructor(
+    ctx?: Context,
+     _id?: ID,
+     _name?: string,
+   ) {
+     super(ctx)
+
+     this._id = _id
+     this._name = _name
+   }
+
+  /**
+   * A unique identifier for this Engine.
+   */
+  id = async (): Promise<ID> => {
+    if (this._id) {
+      return this._id
+    }
+
+    const ctx = this._ctx.select(
+      "id",
+    )
+
+    const response: Awaited<ID> = await ctx.execute()
+
+    
+    return response
+  }
+
+  /**
+   * The list of connected client IDs
+   */
+  clients = async (): Promise<string[]> => {
+    const ctx = this._ctx.select(
+      "clients",
+    )
+
+    const response: Awaited<string[]> = await ctx.execute()
+
+    
+    return response
+  }
+
+  /**
+   * The local engine cache state tracked by dagql
+   */
+  localCache = (): EngineCache => {
+
+    const ctx = this._ctx.select(
+      "localCache",
+    )
+    return new EngineCache(ctx)
+  }
+
+  /**
+   * The name of the engine instance.
+   */
+  name = async (): Promise<string> => {
+    if (this._name) {
+      return this._name
+    }
+
+    const ctx = this._ctx.select(
+      "name",
+    )
+
+    const response: Awaited<string> = await ctx.execute()
+
+    
+    return response
+  }
+}
+
+/**
+ * A cache storage for the Dagger engine
+ */
+export class EngineCache extends BaseClient {
+  private readonly _id?: ID | undefined = undefined
+  private readonly _maxUsedSpace?: number | undefined = undefined
+  private readonly _minFreeSpace?: number | undefined = undefined
+  private readonly _prune?: Void | undefined = undefined
+  private readonly _reservedSpace?: number | undefined = undefined
+  private readonly _targetSpace?: number | undefined = undefined
+
+  /**
+   * Constructor is used for internal usage only, do not create object from it.
+   */
+   constructor(
+    ctx?: Context,
+     _id?: ID,
+     _maxUsedSpace?: number,
+     _minFreeSpace?: number,
+     _prune?: Void,
+     _reservedSpace?: number,
+     _targetSpace?: number,
+   ) {
+     super(ctx)
+
+     this._id = _id
+     this._maxUsedSpace = _maxUsedSpace
+     this._minFreeSpace = _minFreeSpace
+     this._prune = _prune
+     this._reservedSpace = _reservedSpace
+     this._targetSpace = _targetSpace
+   }
+
+  /**
+   * A unique identifier for this EngineCache.
+   */
+  id = async (): Promise<ID> => {
+    if (this._id) {
+      return this._id
+    }
+
+    const ctx = this._ctx.select(
+      "id",
+    )
+
+    const response: Awaited<ID> = await ctx.execute()
+
+    
+    return response
+  }
+
+  /**
+   * The current set of entries in the cache
+   */
+  entrySet = (opts?: EngineCacheEntrySetOpts): EngineCacheEntrySet => {
+
+    const ctx = this._ctx.select(
+      "entrySet",
+      { ...opts },
+    )
+    return new EngineCacheEntrySet(ctx)
+  }
+
+  /**
+   * The maximum bytes to keep in the cache without pruning.
+   */
+  maxUsedSpace = async (): Promise<number> => {
+    if (this._maxUsedSpace) {
+      return this._maxUsedSpace
+    }
+
+    const ctx = this._ctx.select(
+      "maxUsedSpace",
+    )
+
+    const response: Awaited<number> = await ctx.execute()
+
+    
+    return response
+  }
+
+  /**
+   * The target amount of free disk space the garbage collector will attempt to leave.
+   */
+  minFreeSpace = async (): Promise<number> => {
+    if (this._minFreeSpace) {
+      return this._minFreeSpace
+    }
+
+    const ctx = this._ctx.select(
+      "minFreeSpace",
+    )
+
+    const response: Awaited<number> = await ctx.execute()
+
+    
+    return response
+  }
+
+  /**
+   * Prune the cache of releaseable entries
+   * @param opts.useDefaultPolicy Use enabled engine-wide default disk and structural policies. If no default disk policy is enabled, the disk stage falls back to pruning all releasable disk-cache entries. If false, explicit options select stages; with no options, all releasable disk-cache entries are pruned.
+   * @param opts.maxUsedSpace Override the maximum disk space to keep before pruning (e.g. "200GB" or "80%").
+   * @param opts.reservedSpace Override the minimum disk space to retain during pruning (e.g. "500GB" or "10%").
+   * @param opts.minFreeSpace Override the minimum free disk space target during pruning (e.g. "20GB" or "20%").
+   * @param opts.targetSpace Override the target disk space to keep after pruning (e.g. "200GB" or "50%").
+   * @param opts.maxEstimatedBytes Override the maximum structural metadata estimate in absolute bytes. Explicit values must be positive; the configured/default value is used when omitted.
+   * @param opts.targetEstimatedBytes Override the structural metadata estimate to target in absolute bytes. Explicit values must be positive and lower than the resolved maximum; the configured/default value is used when omitted.
+   */
+  prune = async (
+    opts?: EngineCachePruneOpts): Promise<void> => {
+    if (this._prune) {
+      return
+    }
+
+    const ctx = this._ctx.select(
+      "prune",
+      { ...opts},
+    )
+
+    await ctx.execute()
+
+    
+  }
+
+  /**
+   * The minimum amount of disk space this policy is guaranteed to retain.
+   */
+  reservedSpace = async (): Promise<number> => {
+    if (this._reservedSpace) {
+      return this._reservedSpace
+    }
+
+    const ctx = this._ctx.select(
+      "reservedSpace",
+    )
+
+    const response: Awaited<number> = await ctx.execute()
+
+    
+    return response
+  }
+
+  /**
+   * The target number of bytes to keep when pruning.
+   */
+  targetSpace = async (): Promise<number> => {
+    if (this._targetSpace) {
+      return this._targetSpace
+    }
+
+    const ctx = this._ctx.select(
+      "targetSpace",
+    )
+
+    const response: Awaited<number> = await ctx.execute()
+
+    
+    return response
+  }
+}
+
+/**
+ * An individual cache entry in a cache entry set
+ */
+export class EngineCacheEntry extends BaseClient {
+  private readonly _id?: ID | undefined = undefined
+  private readonly _activelyUsed?: boolean | undefined = undefined
+  private readonly _createdTimeUnixNano?: number | undefined = undefined
+  private readonly _dagqlCall?: string | undefined = undefined
+  private readonly _description?: string | undefined = undefined
+  private readonly _diskSpaceBytes?: number | undefined = undefined
+  private readonly _mostRecentUseTimeUnixNano?: number | undefined = undefined
+  private readonly _recordType?: string | undefined = undefined
+
+  /**
+   * Constructor is used for internal usage only, do not create object from it.
+   */
+   constructor(
+    ctx?: Context,
+     _id?: ID,
+     _activelyUsed?: boolean,
+     _createdTimeUnixNano?: number,
+     _dagqlCall?: string,
+     _description?: string,
+     _diskSpaceBytes?: number,
+     _mostRecentUseTimeUnixNano?: number,
+     _recordType?: string,
+   ) {
+     super(ctx)
+
+     this._id = _id
+     this._activelyUsed = _activelyUsed
+     this._createdTimeUnixNano = _createdTimeUnixNano
+     this._dagqlCall = _dagqlCall
+     this._description = _description
+     this._diskSpaceBytes = _diskSpaceBytes
+     this._mostRecentUseTimeUnixNano = _mostRecentUseTimeUnixNano
+     this._recordType = _recordType
+   }
+
+  /**
+   * A unique identifier for this EngineCacheEntry.
+   */
+  id = async (): Promise<ID> => {
+    if (this._id) {
+      return this._id
+    }
+
+    const ctx = this._ctx.select(
+      "id",
+    )
+
+    const response: Awaited<ID> = await ctx.execute()
+
+    
+    return response
+  }
+
+  /**
+   * Whether the cache entry is actively being used.
+   */
+  activelyUsed = async (): Promise<boolean> => {
+    if (this._activelyUsed) {
+      return this._activelyUsed
+    }
+
+    const ctx = this._ctx.select(
+      "activelyUsed",
+    )
+
+    const response: Awaited<boolean> = await ctx.execute()
+
+    
+    return response
+  }
+
+  /**
+   * The time the cache entry was created, in Unix nanoseconds.
+   */
+  createdTimeUnixNano = async (): Promise<number> => {
+    if (this._createdTimeUnixNano) {
+      return this._createdTimeUnixNano
+    }
+
+    const ctx = this._ctx.select(
+      "createdTimeUnixNano",
+    )
+
+    const response: Awaited<number> = await ctx.execute()
+
+    
+    return response
+  }
+
+  /**
+   * The DagQL call that produced this cache entry.
+   */
+  dagqlCall = async (): Promise<string> => {
+    if (this._dagqlCall) {
+      return this._dagqlCall
+    }
+
+    const ctx = this._ctx.select(
+      "dagqlCall",
+    )
+
+    const response: Awaited<string> = await ctx.execute()
+
+    
+    return response
+  }
+
+  /**
+   * The description of the cache entry.
+   */
+  description = async (): Promise<string> => {
+    if (this._description) {
+      return this._description
+    }
+
+    const ctx = this._ctx.select(
+      "description",
+    )
+
+    const response: Awaited<string> = await ctx.execute()
+
+    
+    return response
+  }
+
+  /**
+   * The disk space used by the cache entry.
+   */
+  diskSpaceBytes = async (): Promise<number> => {
+    if (this._diskSpaceBytes) {
+      return this._diskSpaceBytes
+    }
+
+    const ctx = this._ctx.select(
+      "diskSpaceBytes",
+    )
+
+    const response: Awaited<number> = await ctx.execute()
+
+    
+    return response
+  }
+
+  /**
+   * The most recent time the cache entry was used, in Unix nanoseconds.
+   */
+  mostRecentUseTimeUnixNano = async (): Promise<number> => {
+    if (this._mostRecentUseTimeUnixNano) {
+      return this._mostRecentUseTimeUnixNano
+    }
+
+    const ctx = this._ctx.select(
+      "mostRecentUseTimeUnixNano",
+    )
+
+    const response: Awaited<number> = await ctx.execute()
+
+    
+    return response
+  }
+
+  /**
+   * The type of the cache record (e.g. regular, internal, frontend, source.local, source.git.checkout, exec.cachemount).
+   */
+  recordType = async (): Promise<string> => {
+    if (this._recordType) {
+      return this._recordType
+    }
+
+    const ctx = this._ctx.select(
+      "recordType",
+    )
+
+    const response: Awaited<string> = await ctx.execute()
+
+    
+    return response
+  }
+
+  /**
+   * The storage record types represented by this cache entry.
+   */
+  recordTypes = async (): Promise<string[]> => {
+    const ctx = this._ctx.select(
+      "recordTypes",
+    )
+
+    const response: Awaited<string[]> = await ctx.execute()
+
+    
+    return response
+  }
+}
+
+/**
+ * A set of cache entries returned by a query to a cache
+ */
+export class EngineCacheEntrySet extends BaseClient {
+  private readonly _id?: ID | undefined = undefined
+  private readonly _diskSpaceBytes?: number | undefined = undefined
+  private readonly _entryCount?: number | undefined = undefined
+
+  /**
+   * Constructor is used for internal usage only, do not create object from it.
+   */
+   constructor(
+    ctx?: Context,
+     _id?: ID,
+     _diskSpaceBytes?: number,
+     _entryCount?: number,
+   ) {
+     super(ctx)
+
+     this._id = _id
+     this._diskSpaceBytes = _diskSpaceBytes
+     this._entryCount = _entryCount
+   }
+
+  /**
+   * A unique identifier for this EngineCacheEntrySet.
+   */
+  id = async (): Promise<ID> => {
+    if (this._id) {
+      return this._id
+    }
+
+    const ctx = this._ctx.select(
+      "id",
+    )
+
+    const response: Awaited<ID> = await ctx.execute()
+
+    
+    return response
+  }
+
+  /**
+   * The total disk space used by the cache entries in this set.
+   */
+  diskSpaceBytes = async (): Promise<number> => {
+    if (this._diskSpaceBytes) {
+      return this._diskSpaceBytes
+    }
+
+    const ctx = this._ctx.select(
+      "diskSpaceBytes",
+    )
+
+    const response: Awaited<number> = await ctx.execute()
+
+    
+    return response
+  }
+
+  /**
+   * The list of individual cache entries in the set
+   */
+  entries = async (): Promise<EngineCacheEntry[]> => {
+    type entries = {
+      id: ID
+    }
+
+    const ctx = this._ctx.select(
+      "entries",
+    ).select("id")
+
+    const response: Awaited<entries[]> = await ctx.execute()
+
+    
+    return response.map((r) => new EngineCacheEntry(ctx.copy().selectNode(r.id, "EngineCacheEntry")))
+  }
+
+  /**
+   * The number of cache entries in this set.
+   */
+  entryCount = async (): Promise<number> => {
+    if (this._entryCount) {
+      return this._entryCount
+    }
+
+    const ctx = this._ctx.select(
+      "entryCount",
+    )
+
+    const response: Awaited<number> = await ctx.execute()
+
+    
+    return response
   }
 }
 
@@ -10950,10 +11662,10 @@ export class File extends BaseClient {
   /**
    * Parse the file contents as JSON.
    */
-  asJSON = (): JSONValue => {
+  asJson = (): JSONValue => {
 
     const ctx = this._ctx.select(
-      "asJSON",
+      "asJson",
     )
     return new JSONValue(ctx)
   }
@@ -11041,6 +11753,31 @@ export class File extends BaseClient {
   }
 
   /**
+   * Extracts this archive file into a directory.
+   * 
+   * The format is detected from the file's contents: zip, or tar, either uncompressed or compressed with gzip, bzip2, xz or zstd.
+   * 
+   * An entry whose path would leave the directory is an error.
+   * @param opts.stripComponents Remove this many leading elements from each entry's path, as tar --strip-components does.
+   * 
+   * Entries with no more elements than this are skipped.
+   * @param opts.include If set, only entries matching one of these glob patterns, or in a directory that does, are extracted (e.g., ["src/", "*.go"]).
+   * 
+   * Patterns match entry paths after stripComponents is applied.
+   * @param opts.exclude If set, entries matching one of these glob patterns, or in a directory that does, are not extracted (e.g., ["**\/testdata", "**\/*_test.go"]).
+   * 
+   * Patterns match entry paths after stripComponents is applied.
+   */
+  extract = (opts?: FileExtractOpts): Directory => {
+
+    const ctx = this._ctx.select(
+      "extract",
+      { ...opts },
+    )
+    return new Directory(ctx)
+  }
+
+  /**
    * Retrieves the name of the file.
    */
   name = async (): Promise<string> => {
@@ -11125,10 +11862,13 @@ export class File extends BaseClient {
 
   /**
    * Force evaluation in the engine.
+   * @param opts.keyByContent Also key the file by its content, so that what consumes it is cached across any two recipes that produce the same file. This hashes the file unless it already has a content key.
    */
-  sync = async (): Promise<File> => {
+  sync = async (
+    opts?: FileSyncOpts): Promise<File> => {
     const ctx = this._ctx.select(
       "sync",
+      { ...opts},
     )
 
     const response: Awaited<ID> = await ctx.execute()
@@ -12029,10 +12769,10 @@ export class GeneratedCode extends BaseClient {
   /**
    * Set the list of paths to mark generated in version control.
    */
-  withVCSGeneratedPaths = (paths: string[]): GeneratedCode => {
+  withVcsGeneratedPaths = (paths: string[]): GeneratedCode => {
 
     const ctx = this._ctx.select(
-      "withVCSGeneratedPaths",
+      "withVcsGeneratedPaths",
       { paths },
     )
     return new GeneratedCode(ctx)
@@ -12041,10 +12781,10 @@ export class GeneratedCode extends BaseClient {
   /**
    * Set the list of paths to ignore in version control.
    */
-  withVCSIgnoredPaths = (paths: string[]): GeneratedCode => {
+  withVcsIgnoredPaths = (paths: string[]): GeneratedCode => {
 
     const ctx = this._ctx.select(
-      "withVCSIgnoredPaths",
+      "withVcsIgnoredPaths",
       { paths },
     )
     return new GeneratedCode(ctx)
@@ -12213,9 +12953,9 @@ export class GitBundle extends BaseClient {
   /**
    * Commits that must already exist wherever this bundle is applied.
    */
-  prerequisiteSHAs = async (): Promise<string[]> => {
+  prerequisiteShas = async (): Promise<string[]> => {
     const ctx = this._ctx.select(
-      "prerequisiteSHAs",
+      "prerequisiteShas",
     )
 
     const response: Awaited<string[]> = await ctx.execute()
@@ -12376,7 +13116,7 @@ export class GitCommit extends BaseClient {
   private readonly _messageHeadline?: string | undefined = undefined
   private readonly _sha?: string | undefined = undefined
   private readonly _shortSha?: string | undefined = undefined
-  private readonly _treeSHA?: string | undefined = undefined
+  private readonly _treeSha?: string | undefined = undefined
 
   /**
    * Constructor is used for internal usage only, do not create object from it.
@@ -12395,7 +13135,7 @@ export class GitCommit extends BaseClient {
      _messageHeadline?: string,
      _sha?: string,
      _shortSha?: string,
-     _treeSHA?: string,
+     _treeSha?: string,
    ) {
      super(ctx)
 
@@ -12411,7 +13151,7 @@ export class GitCommit extends BaseClient {
      this._messageHeadline = _messageHeadline
      this._sha = _sha
      this._shortSha = _shortSha
-     this._treeSHA = _treeSHA
+     this._treeSha = _treeSha
    }
 
   /**
@@ -12717,13 +13457,13 @@ export class GitCommit extends BaseClient {
    * 
    * Commits with identical trees have identical contents and file modes.
    */
-  treeSHA = async (): Promise<string> => {
-    if (this._treeSHA) {
-      return this._treeSHA
+  treeSha = async (): Promise<string> => {
+    if (this._treeSha) {
+      return this._treeSha
     }
 
     const ctx = this._ctx.select(
-      "treeSHA",
+      "treeSha",
     )
 
     const response: Awaited<string> = await ctx.execute()
@@ -12741,7 +13481,7 @@ export class GitCommit extends BaseClient {
 export class GitPushResult extends BaseClient {
   private readonly _id?: ID | undefined = undefined
   private readonly _disposition?: GitPushDisposition | undefined = undefined
-  private readonly _previousSHA?: string | undefined = undefined
+  private readonly _previousSha?: string | undefined = undefined
   private readonly _ref?: string | undefined = undefined
   private readonly _sha?: string | undefined = undefined
 
@@ -12752,7 +13492,7 @@ export class GitPushResult extends BaseClient {
     ctx?: Context,
      _id?: ID,
      _disposition?: GitPushDisposition,
-     _previousSHA?: string,
+     _previousSha?: string,
      _ref?: string,
      _sha?: string,
    ) {
@@ -12760,7 +13500,7 @@ export class GitPushResult extends BaseClient {
 
      this._id = _id
      this._disposition = _disposition
-     this._previousSHA = _previousSHA
+     this._previousSha = _previousSha
      this._ref = _ref
      this._sha = _sha
    }
@@ -12803,13 +13543,13 @@ export class GitPushResult extends BaseClient {
   /**
    * The previous remote object ID; empty when the ref was created.
    */
-  previousSHA = async (): Promise<string> => {
-    if (this._previousSHA) {
-      return this._previousSHA
+  previousSha = async (): Promise<string> => {
+    if (this._previousSha) {
+      return this._previousSha
     }
 
     const ctx = this._ctx.select(
-      "previousSHA",
+      "previousSha",
     )
 
     const response: Awaited<string> = await ctx.execute()
@@ -12861,7 +13601,7 @@ export class GitPushResult extends BaseClient {
 export class GitRef extends BaseClient {
   private readonly _id?: ID | undefined = undefined
   private readonly _commit?: string | undefined = undefined
-  private readonly _commitSHA?: string | undefined = undefined
+  private readonly _commitSha?: string | undefined = undefined
   private readonly _contains?: boolean | undefined = undefined
   private readonly _name?: string | undefined = undefined
   private readonly _ref?: string | undefined = undefined
@@ -12873,7 +13613,7 @@ export class GitRef extends BaseClient {
     ctx?: Context,
      _id?: ID,
      _commit?: string,
-     _commitSHA?: string,
+     _commitSha?: string,
      _contains?: boolean,
      _name?: string,
      _ref?: string,
@@ -12882,7 +13622,7 @@ export class GitRef extends BaseClient {
 
      this._id = _id
      this._commit = _commit
-     this._commitSHA = _commitSHA
+     this._commitSha = _commitSha
      this._contains = _contains
      this._name = _name
      this._ref = _ref
@@ -12934,7 +13674,7 @@ export class GitRef extends BaseClient {
 
   /**
    * The resolved commit id at this ref.
-   * @deprecated Use "commitSHA" instead.
+   * @deprecated Use "commitSha" instead.
    */
   commit = async (): Promise<string> => {
     if (this._commit) {
@@ -12954,13 +13694,13 @@ export class GitRef extends BaseClient {
   /**
    * The resolved commit SHA at this ref.
    */
-  commitSHA = async (): Promise<string> => {
-    if (this._commitSHA) {
-      return this._commitSHA
+  commitSha = async (): Promise<string> => {
+    if (this._commitSha) {
+      return this._commitSha
     }
 
     const ctx = this._ctx.select(
-      "commitSHA",
+      "commitSha",
     )
 
     const response: Awaited<string> = await ctx.execute()
@@ -13054,7 +13794,7 @@ export class GitRef extends BaseClient {
    * @param opts.to Destination remote repository. Defaults to the origin remote's push routing, or the source's repository URL when none is registered. Required when the source has no remote URL.
    * @param opts.remote Name of a registered remote to push to (see GitRepository.withRemote). Defaults to origin. The remote's push URLs, or its URL, become the destination; more than one push URL requires an explicit to instead.
    * @param opts.branch Destination branch; a refs/ prefix is used verbatim. Defaults to this ref's branch name. Required for detached and non-branch refs.
-   * @param opts.expectedRemoteSHA Optional lease: a full lowercase object ID allows replacement only if the remote ref still has that value. Checked even for up-to-date pushes. Empty or omitted uses normal non-force rules, creating the ref if it does not exist.
+   * @param opts.expectedRemoteSha Optional lease: a full lowercase object ID allows replacement only if the remote ref still has that value. Checked even for up-to-date pushes. Empty or omitted uses normal non-force rules, creating the ref if it does not exist.
    */
   push = (opts?: GitRefPushOpts): GitPushResult => {
 
@@ -13320,7 +14060,7 @@ export class GitRepository extends BaseClient {
    * Returns details of a commit.
    * @param id Identifier of the commit (e.g., "b6315d8f2810962c601af73f86831f6866ea798b").
    * 
-   * May be abbreviated to an unambiguous hex prefix (4-40 characters), which is expanded against locally available objects. Remote repositories (resolved via ls-remote) can only expand prefixes of already-fetched commits; use the full SHA otherwise.
+   * May be abbreviated to an unambiguous hex prefix (4-40 characters), which is expanded to the full SHA. A remote repository that has not fetched the commit yet fetches the history of the refs it advertises to find it.
    */
   commit = (id: string): GitCommit => {
 
@@ -13382,7 +14122,7 @@ export class GitRepository extends BaseClient {
    * Returns details of a ref.
    * @param name Ref's name (can be a commit identifier, a tag name, a branch name, or a fully-qualified ref).
    * 
-   * Commit identifiers may be abbreviated: an unambiguous hex prefix (4-40 characters) of a commit SHA resolves like git rev-parse, with named refs taking precedence. Abbreviated SHAs resolve against locally available objects, so remote repositories (resolved via ls-remote) can only expand prefixes of already-fetched commits; use the full SHA or a named ref otherwise.
+   * Commit identifiers may be abbreviated: an unambiguous hex prefix (4-40 characters) of a commit SHA resolves like git rev-parse, with named refs taking precedence, to the full SHA. A remote repository that has not fetched the commit yet fetches the history of the refs it advertises to find it, so only commits reachable from those refs can be abbreviated.
    * 
    * The name may be followed by git revision suffixes, applied left to right: `~N` follows first parents N times and `^N` selects the Nth parent (`~` and `^` mean 1, `^0` is the commit itself), e.g. `HEAD~3`, `main^2` or `abc1234~2`. The result is a detached ref of the resulting commit; remote repositories fetch the history the walk needs. Other git revision syntax (`^{...}`, `@{...}`, `:path`, ranges) is not supported.
    * 
@@ -13762,6 +14502,165 @@ export class HealthcheckConfig extends BaseClient {
 
     
     return response
+  }
+}
+
+/**
+ * Information about the host environment.
+ */
+export class Host extends BaseClient {
+  private readonly _id?: ID | undefined = undefined
+  private readonly _findUp?: string | undefined = undefined
+
+  /**
+   * Constructor is used for internal usage only, do not create object from it.
+   */
+   constructor(
+    ctx?: Context,
+     _id?: ID,
+     _findUp?: string,
+   ) {
+     super(ctx)
+
+     this._id = _id
+     this._findUp = _findUp
+   }
+
+  /**
+   * A unique identifier for this Host.
+   */
+  id = async (): Promise<ID> => {
+    if (this._id) {
+      return this._id
+    }
+
+    const ctx = this._ctx.select(
+      "id",
+    )
+
+    const response: Awaited<ID> = await ctx.execute()
+
+    
+    return response
+  }
+
+  /**
+   * Accesses a container image on the host.
+   * @param name Name of the image to access.
+   */
+  containerImage = (name: string): Container => {
+
+    const ctx = this._ctx.select(
+      "containerImage",
+      { name },
+    )
+    return new Container(ctx)
+  }
+
+  /**
+   * Accesses a directory on the host.
+   * @param path Location of the directory to access (e.g., ".").
+   * @param opts.exclude Exclude artifacts that match the given pattern (e.g., ["node_modules/", ".git*"]).
+   * @param opts.include Include only artifacts that match the given pattern (e.g., ["app/", "package.*"]).
+   * @param opts.noCache If true, the directory will always be reloaded from the host.
+   * @param opts.gitignore Apply .gitignore filter rules inside the directory
+   */
+  directory = (path: string, opts?: HostDirectoryOpts): Directory => {
+
+    const ctx = this._ctx.select(
+      "directory",
+      { path, ...opts },
+    )
+    return new Directory(ctx)
+  }
+
+  /**
+   * Accesses a file on the host.
+   * @param path Location of the file to retrieve (e.g., "README.md").
+   * @param opts.noCache If true, the file will always be reloaded from the host.
+   */
+  file = (path: string, opts?: HostFileOpts): File => {
+
+    const ctx = this._ctx.select(
+      "file",
+      { path, ...opts },
+    )
+    return new File(ctx)
+  }
+
+  /**
+   * Search for a file or directory by walking up the tree from system workdir. Return its relative path. If no match, return null
+   * @param name name of the file or directory to search for
+   */
+  findUp = async (name: string, 
+    opts?: HostFindUpOpts): Promise<string> => {
+    if (this._findUp) {
+      return this._findUp
+    }
+
+    const ctx = this._ctx.select(
+      "findUp",
+      { name, ...opts},
+    )
+
+    const response: Awaited<string> = await ctx.execute()
+
+    
+    return response
+  }
+
+  /**
+   * Creates a service that forwards traffic to a specified address via the host.
+   * @param ports Ports to expose via the service, forwarding through the host network.
+   * 
+   * If a port's frontend is unspecified or 0, it defaults to the same as the backend port.
+   * 
+   * An empty set of ports is not valid; an error will be returned.
+   * @param opts.host Upstream host to forward traffic to.
+   */
+  service = (ports: PortForward[], opts?: HostServiceOpts): Service => {
+
+    const ctx = this._ctx.select(
+      "service",
+      { ports, ...opts },
+    )
+    return new Service(ctx)
+  }
+
+  /**
+   * Creates a tunnel that forwards traffic from the host to a service.
+   * @param service Service to send traffic from the tunnel.
+   * @param opts.native Map each service port to the same port on the host, as if the service were running natively.
+   * 
+   * Note: enabling may result in port conflicts.
+   * @param opts.ports Configure explicit port forwarding rules for the tunnel.
+   * 
+   * If a port's frontend is unspecified or 0, a random port will be chosen by the host.
+   * 
+   * If no ports are given, all of the service's ports are forwarded. If native is true, each port maps to the same port on the host. If native is false, each port maps to a random port chosen by the host.
+   * 
+   * If ports are given and native is true, the ports are additive.
+   */
+  tunnel = (service: Service, opts?: HostTunnelOpts): Service => {
+
+    const ctx = this._ctx.select(
+      "tunnel",
+      { service, ...opts },
+    )
+    return new Service(ctx)
+  }
+
+  /**
+   * Accesses a Unix socket on the host.
+   * @param path Location of the Unix socket (e.g., "/var/run/docker.sock").
+   */
+  unixSocket = (path: string): Socket => {
+
+    const ctx = this._ctx.select(
+      "unixSocket",
+      { path },
+    )
+    return new Socket(ctx)
   }
 }
 
@@ -14930,10 +15829,10 @@ export class LLM extends BaseClient {
    * @param name The name of the MCP server
    * @param service The MCP service to run and communicate with over stdio
    */
-  withMCPServer = (name: string, service: Service): LLM => {
+  withMcpServer = (name: string, service: Service): LLM => {
 
     const ctx = this._ctx.select(
-      "withMCPServer",
+      "withMcpServer",
       { name, service },
     )
     return new LLM(ctx)
@@ -16239,10 +17138,10 @@ export class Module_ extends BaseClient {
    * 
    * Note: this is in the context of a module, so some core types may be hidden.
    */
-  introspectionSchemaJSON = (): File => {
+  introspectionSchemaJson = (): File => {
 
     const ctx = this._ctx.select(
-      "introspectionSchemaJSON",
+      "introspectionSchemaJson",
     )
     return new File(ctx)
   }
@@ -16520,6 +17419,195 @@ export class ModuleConfigClient extends BaseClient {
 }
 
 /**
+ * The names the engine gives a module's own declarations, by the naming rules of the version the module is named by.
+ * 
+ * Every list-taking field answers in input order.
+ */
+export class ModuleNaming extends BaseClient {
+  private readonly _id?: ID | undefined = undefined
+  private readonly _mainObject?: string | undefined = undefined
+  private readonly _name?: string | undefined = undefined
+  private readonly _originalName?: string | undefined = undefined
+  private readonly _version?: string | undefined = undefined
+
+  /**
+   * Constructor is used for internal usage only, do not create object from it.
+   */
+   constructor(
+    ctx?: Context,
+     _id?: ID,
+     _mainObject?: string,
+     _name?: string,
+     _originalName?: string,
+     _version?: string,
+   ) {
+     super(ctx)
+
+     this._id = _id
+     this._mainObject = _mainObject
+     this._name = _name
+     this._originalName = _originalName
+     this._version = _version
+   }
+
+  /**
+   * A unique identifier for this ModuleNaming.
+   */
+  id = async (): Promise<ID> => {
+    if (this._id) {
+      return this._id
+    }
+
+    const ctx = this._ctx.select(
+      "id",
+    )
+
+    const response: Awaited<ID> = await ctx.execute()
+
+    
+    return response
+  }
+
+  /**
+   * The schema names of enum members this module declares, in input order: SCREAMING_SNAKE_CASE.
+   * 
+   * A name already written in GraphQL's enum member convention (HTTP2, P_256) is kept as it is. With the engine's identifier naming rules, Arm64 is ARM64 and GitHub is GITHUB; with the legacy strcase rules, Arm64 is ARM_64.
+   * 
+   * Errors on a name the module's naming rules can't parse (non-ASCII, no letters or digits, or over 256 bytes). The legacy rules name anything.
+   * @param names The enum member names as the module's source declares them.
+   */
+  enumMemberNames = async (names: string[]): Promise<string[]> => {
+    const ctx = this._ctx.select(
+      "enumMemberNames",
+      { names},
+    )
+
+    const response: Awaited<string[]> = await ctx.execute()
+
+    
+    return response
+  }
+
+  /**
+   * The schema names of functions, object fields and function arguments this module declares, including interface functions and their arguments, in input order.
+   * 
+   * With the engine's identifier naming rules, acronyms are written like words: getURL is getUrl, baseURL is baseUrl, HTTPClient is httpClient. With the legacy strcase rules, HTTPClient is httpclient and e2eTest is e2ETest.
+   * 
+   * Errors on a name the module's naming rules can't parse (non-ASCII, no letters or digits, or over 256 bytes). The legacy rules name anything.
+   * @param names The function, field and argument names as the module's source declares them.
+   */
+  fieldNames = async (names: string[]): Promise<string[]> => {
+    const ctx = this._ctx.select(
+      "fieldNames",
+      { names},
+    )
+
+    const response: Awaited<string[]> = await ctx.execute()
+
+    
+    return response
+  }
+
+  /**
+   * Which of the candidates, the names of objects this module declares, the engine takes as the module's main object; null if none.
+   * 
+   * The engine finds the main object by the module's name, in any casing: the first candidate, in input order, whose name normalizes to the same type name as the module's, or is spelled as that type name already (K8STools for module k8s-tools, by either rules: strcase spells k8s-tools K8STools, though it would normalize K8STools again to K8Stools). Failing that, with the engine's identifier naming rules only, the only candidate spelled the same once lowercased without word boundaries (Sha256Sum for module sha256sum); several such candidates are ambiguous, and give null.
+   * 
+   * Errors on a name the module's naming rules can't parse (non-ASCII, no letters or digits, or over 256 bytes). The legacy rules name anything.
+   * @param candidates The object names as the module's source declares them.
+   */
+  mainObject = async (candidates: string[]): Promise<string> => {
+    if (this._mainObject) {
+      return this._mainObject
+    }
+
+    const ctx = this._ctx.select(
+      "mainObject",
+      { candidates},
+    )
+
+    const response: Awaited<string> = await ctx.execute()
+
+    
+    return response
+  }
+
+  /**
+   * The module's name, which namespaces its types.
+   */
+  name = async (): Promise<string> => {
+    if (this._name) {
+      return this._name
+    }
+
+    const ctx = this._ctx.select(
+      "name",
+    )
+
+    const response: Awaited<string> = await ctx.execute()
+
+    
+    return response
+  }
+
+  /**
+   * The module's original name, which its main object and namespaced type names are spelled after. It differs from name when the module is loaded under another name, as a dependency alias.
+   */
+  originalName = async (): Promise<string> => {
+    if (this._originalName) {
+      return this._originalName
+    }
+
+    const ctx = this._ctx.select(
+      "originalName",
+    )
+
+    const response: Awaited<string> = await ctx.execute()
+
+    
+    return response
+  }
+
+  /**
+   * The schema names of objects, interfaces and enums this module declares, as the engine installs them: namespaced under the module's name, in input order.
+   * 
+   * A name is prefixed with the module's name unless it already starts with the module's name on a word boundary. With the engine's identifier naming rules: HttpClient in module my-mod is MyModHTTPClient; Postman in module post is PostPostman, while PostMan stays PostMan; K8STools in module k8s-tools is K8sTools, the module's own name. With the legacy strcase rules, HttpClient in module my-mod is MyModHttpClient.
+   * 
+   * Errors on a name the module's naming rules can't parse (non-ASCII, no letters or digits, or over 256 bytes). The legacy rules name anything.
+   * @param names The type names as the module's source declares them.
+   */
+  typeNames = async (names: string[]): Promise<string[]> => {
+    const ctx = this._ctx.select(
+      "typeNames",
+      { names},
+    )
+
+    const response: Awaited<string[]> = await ctx.execute()
+
+    
+    return response
+  }
+
+  /**
+   * The normalized engine version whose naming rules name the module.
+   */
+  version = async (): Promise<string> => {
+    if (this._version) {
+      return this._version
+    }
+
+    const ctx = this._ctx.select(
+      "version",
+    )
+
+    const response: Awaited<string> = await ctx.execute()
+
+    
+    return response
+  }
+}
+
+/**
  * The source needed to load and run a module, along with any metadata about the source such as versions/urls/etc.
  */
 export class ModuleSource extends BaseClient {
@@ -16530,8 +17618,8 @@ export class ModuleSource extends BaseClient {
   private readonly _configExists?: boolean | undefined = undefined
   private readonly _digest?: string | undefined = undefined
   private readonly _engineVersion?: string | undefined = undefined
-  private readonly _htmlRepoURL?: string | undefined = undefined
-  private readonly _htmlURL?: string | undefined = undefined
+  private readonly _htmlRepoUrl?: string | undefined = undefined
+  private readonly _htmlUrl?: string | undefined = undefined
   private readonly _kind?: ModuleSourceKind | undefined = undefined
   private readonly _localContextDirectoryPath?: string | undefined = undefined
   private readonly _moduleName?: string | undefined = undefined
@@ -16556,8 +17644,8 @@ export class ModuleSource extends BaseClient {
      _configExists?: boolean,
      _digest?: string,
      _engineVersion?: string,
-     _htmlRepoURL?: string,
-     _htmlURL?: string,
+     _htmlRepoUrl?: string,
+     _htmlUrl?: string,
      _kind?: ModuleSourceKind,
      _localContextDirectoryPath?: string,
      _moduleName?: string,
@@ -16579,8 +17667,8 @@ export class ModuleSource extends BaseClient {
      this._configExists = _configExists
      this._digest = _digest
      this._engineVersion = _engineVersion
-     this._htmlRepoURL = _htmlRepoURL
-     this._htmlURL = _htmlURL
+     this._htmlRepoUrl = _htmlRepoUrl
+     this._htmlUrl = _htmlUrl
      this._kind = _kind
      this._localContextDirectoryPath = _localContextDirectoryPath
      this._moduleName = _moduleName
@@ -16656,12 +17744,18 @@ export class ModuleSource extends BaseClient {
   /**
    * The client-facing introspection schema JSON file for this module source.
    * 
-   * This is the schema consumed by client codegen: unlike introspectionSchemaJSON (the module-facing schema), it hides no core types and installs this module (reached via dag.<moduleName>) so a generated client can bind it. The module's dependencies are excluded: a client is generated for a single module plus core, not its dependency graph.
+   * This is the schema consumed by client codegen: unlike introspectionSchemaJson (the module-facing schema), it hides no core types and installs this module (reached via dag.<moduleName>) so a generated client can bind it. The module's dependencies are excluded: a client is generated for a single module plus core, not its dependency graph.
+   * @param opts.clientVersion The engine version of the client the schema is generated for, e.g. the engineVersion of the module that depends on this one: core is described as that client sees it, capped at this engine's version.
+   * 
+   * This module is still loaded at the engine version it declares, and so named by its own naming rules, as the engine serves it to such a client. Defaults to this module's own engine version.
+   * 
+   * Use this rather than withEngineVersion, which makes this module declare another version and so changes its names.
    */
-  clientSchemaIntrospectionJSON = (): File => {
+  clientSchemaIntrospectionJson = (opts?: ModuleSourceClientSchemaIntrospectionJSONOpts): File => {
 
     const ctx = this._ctx.select(
-      "clientSchemaIntrospectionJSON",
+      "clientSchemaIntrospectionJson",
+      { ...opts },
     )
     return new File(ctx)
   }
@@ -16856,13 +17950,13 @@ export class ModuleSource extends BaseClient {
   /**
    * The URL to access the web view of the repository (e.g., GitHub, GitLab, Bitbucket).
    */
-  htmlRepoURL = async (): Promise<string> => {
-    if (this._htmlRepoURL) {
-      return this._htmlRepoURL
+  htmlRepoUrl = async (): Promise<string> => {
+    if (this._htmlRepoUrl) {
+      return this._htmlRepoUrl
     }
 
     const ctx = this._ctx.select(
-      "htmlRepoURL",
+      "htmlRepoUrl",
     )
 
     const response: Awaited<string> = await ctx.execute()
@@ -16874,13 +17968,13 @@ export class ModuleSource extends BaseClient {
   /**
    * The URL to the source's git repo in a web browser. Only valid for git sources.
    */
-  htmlURL = async (): Promise<string> => {
-    if (this._htmlURL) {
-      return this._htmlURL
+  htmlUrl = async (): Promise<string> => {
+    if (this._htmlUrl) {
+      return this._htmlUrl
     }
 
     const ctx = this._ctx.select(
-      "htmlURL",
+      "htmlUrl",
     )
 
     const response: Awaited<string> = await ctx.execute()
@@ -16896,10 +17990,10 @@ export class ModuleSource extends BaseClient {
    * 
    * Note: this is in the context of a module, so some core types may be hidden.
    */
-  introspectionSchemaJSON = (): File => {
+  introspectionSchemaJson = (): File => {
 
     const ctx = this._ctx.select(
-      "introspectionSchemaJSON",
+      "introspectionSchemaJson",
     )
     return new File(ctx)
   }
@@ -16973,6 +18067,24 @@ export class ModuleSource extends BaseClient {
 
     
     return response
+  }
+
+  /**
+   * The names the engine gives this module's own declarations, by the naming rules of the version the module is named by: its engine version, capped at the engine's own.
+   * 
+   * Modules declaring a version before the identifier casing cut get the legacy strcase names; later ones get the engine's identifier naming rules.
+   * 
+   * For SDK codegen, which must reproduce these names before the module is loaded: this reads only the source's name, original name and engine version, so it answers before the module's entrypoint is generated.
+   * 
+   * It answers for the module under its own name (moduleName). A workspace or toolchain that loads the module under another name namespaces its types under that name instead, which this doesn't reflect.
+   * @experimental
+   */
+  naming = (): ModuleNaming => {
+
+    const ctx = this._ctx.select(
+      "naming",
+    )
+    return new ModuleNaming(ctx)
   }
 
   /**
@@ -17253,10 +18365,10 @@ export class ModuleSource extends BaseClient {
    * Update the module source with a new SDK.
    * @param source The SDK source to set.
    */
-  withSDK = (source: string): ModuleSource => {
+  withSdk = (source: string): ModuleSource => {
 
     const ctx = this._ctx.select(
-      "withSDK",
+      "withSdk",
       { source },
     )
     return new ModuleSource(ctx)
@@ -17419,6 +18531,135 @@ export class ModuleSource extends BaseClient {
 
 
 
+
+/**
+ * The engine's identifier naming rules at an engine version.
+ */
+export class Naming extends BaseClient {
+  private readonly _id?: ID | undefined = undefined
+  private readonly _version?: string | undefined = undefined
+
+  /**
+   * Constructor is used for internal usage only, do not create object from it.
+   */
+   constructor(
+    ctx?: Context,
+     _id?: ID,
+     _version?: string,
+   ) {
+     super(ctx)
+
+     this._id = _id
+     this._version = _version
+   }
+
+  /**
+   * A unique identifier for this Naming.
+   */
+  id = async (): Promise<ID> => {
+    if (this._id) {
+      return this._id
+    }
+
+    const ctx = this._ctx.select(
+      "id",
+    )
+
+    const response: Awaited<ID> = await ctx.execute()
+
+    
+    return response
+  }
+
+  /**
+   * The acronyms and terms used to parse and format identifiers.
+   */
+  dictionary = async (): Promise<NamingTerm[]> => {
+    type dictionary = {
+      id: ID
+    }
+
+    const ctx = this._ctx.select(
+      "dictionary",
+    ).select("id")
+
+    const response: Awaited<dictionary[]> = await ctx.execute()
+
+    
+    return response.map((r) => new NamingTerm(ctx.copy().selectNode(r.id, "NamingTerm")))
+  }
+
+  /**
+   * Format many names at once, for codegen. Returns them in input order.
+   * @param names The names to format, in any casing.
+   * @param casing The casing to format the names in.
+   * @param opts.acronyms How to write acronyms and terms where a word starts with a capital.
+   */
+  formatIdentifiers = async (names: string[], casing: Casing, 
+    opts?: NamingFormatIdentifiersOpts): Promise<string[]> => {
+	const metadata = {
+	    casing: { is_enum: true, value_to_name: CasingValueToName },
+	    acronyms: { is_enum: true, value_to_name: AcronymStyleValueToName },
+	}
+
+    const ctx = this._ctx.select(
+      "formatIdentifiers",
+      { names, casing, ...opts, __metadata: metadata},
+    )
+
+    const response: Awaited<string[]> = await ctx.execute()
+
+    
+    return response
+  }
+
+  /**
+   * Parse a name in any casing into words.
+   * 
+   * Known acronyms and terms come from the naming dictionary; everything else falls back to the case heuristic. Errors on non-ASCII input, input with no letters or digits, or input over 256 bytes.
+   * @param name The name to parse.
+   */
+  identifier = (name: string): Identifier => {
+
+    const ctx = this._ctx.select(
+      "identifier",
+      { name },
+    )
+    return new Identifier(ctx)
+  }
+
+  /**
+   * The names the engine gives the declarations of a module named by these rules.
+   * @param name The module's name, which namespaces its types.
+   * @param opts.originalName The module's original name, when it's loaded under another (as a dependency alias): its main object and namespaced type names are spelled after it. Defaults to name.
+   */
+  module_ = (name: string, opts?: NamingModuleOpts): ModuleNaming => {
+
+    const ctx = this._ctx.select(
+      "module",
+      { name, ...opts },
+    )
+    return new ModuleNaming(ctx)
+  }
+
+  /**
+   * The normalized engine version these rules answer for.
+   */
+  version = async (): Promise<string> => {
+    if (this._version) {
+      return this._version
+    }
+
+    const ctx = this._ctx.select(
+      "version",
+    )
+
+    const response: Awaited<string> = await ctx.execute()
+
+    
+    return response
+  }
+}
 
 /**
  * An entry in the naming dictionary.
@@ -17863,6 +19104,7 @@ export class Client extends BaseClient {
   private readonly _currentTimestamp?: string | undefined = undefined
   private readonly _defaultPlatform?: Platform | undefined = undefined
   private readonly _serveModule?: Void | undefined = undefined
+  private readonly _setSessionTitle?: Void | undefined = undefined
   private readonly _version?: string | undefined = undefined
 
   /**
@@ -17874,6 +19116,7 @@ export class Client extends BaseClient {
      _currentTimestamp?: string,
      _defaultPlatform?: Platform,
      _serveModule?: Void,
+     _setSessionTitle?: Void,
      _version?: string,
    ) {
      super(ctx)
@@ -17882,6 +19125,7 @@ export class Client extends BaseClient {
      this._currentTimestamp = _currentTimestamp
      this._defaultPlatform = _defaultPlatform
      this._serveModule = _serveModule
+     this._setSessionTitle = _setSessionTitle
      this._version = _version
    }
 
@@ -18068,6 +19312,18 @@ export class Client extends BaseClient {
   }
 
   /**
+   * Detect and return the current workspace.
+   * @experimental
+   */
+  currentWorkspace = (): Workspace => {
+
+    const ctx = this._ctx.select(
+      "currentWorkspace",
+    )
+    return new Workspace(ctx)
+  }
+
+  /**
    * The default platform of the engine.
    */
   defaultPlatform = async (): Promise<Platform> => {
@@ -18090,6 +19346,31 @@ export class Client extends BaseClient {
       "directory",
     )
     return new Directory(ctx)
+  }
+
+  /**
+   * The Dagger engine container configuration and state
+   */
+  engine = (): Engine => {
+
+    const ctx = this._ctx.select(
+      "engine",
+    )
+    return new Engine(ctx)
+  }
+
+  /**
+   * Constructs an engine-managed volume backed by operator-provided storage beneath the configured engine state root.
+   * @param name Canonical slash-separated volume name beneath the engine volume namespace.
+   * @param opts.subdir Optional existing subdirectory within the volume payload to mount.
+   */
+  engineVolume = (name: string, opts?: ClientEngineVolumeOpts): Volume => {
+
+    const ctx = this._ctx.select(
+      "engineVolume",
+      { name, ...opts },
+    )
+    return new Volume(ctx)
   }
 
   /**
@@ -18131,32 +19412,6 @@ export class Client extends BaseClient {
       { name, contents, ...opts },
     )
     return new File(ctx)
-  }
-
-  /**
-   * Format many names at once, for codegen. Returns them in input order.
-   * @param names The names to format, in any casing.
-   * @param casing The casing to format the names in.
-   * @param opts.acronyms How to write acronyms and terms where a word starts with a capital.
-   * @param opts.version The engine version whose naming dictionary to parse the names with, e.g. the __schemaVersion of a schema being generated. Defaults to the caller's engine version.
-   * @experimental
-   */
-  formatIdentifiers = async (names: string[], casing: Casing, 
-    opts?: ClientFormatIdentifiersOpts): Promise<string[]> => {
-	const metadata = {
-	    casing: { is_enum: true, value_to_name: CasingValueToName },
-	    acronyms: { is_enum: true, value_to_name: AcronymStyleValueToName },
-	}
-
-    const ctx = this._ctx.select(
-      "formatIdentifiers",
-      { names, casing, ...opts, __metadata: metadata},
-    )
-
-    const response: Awaited<string[]> = await ctx.execute()
-
-    
-    return response
   }
 
   /**
@@ -18210,6 +19465,17 @@ export class Client extends BaseClient {
   }
 
   /**
+   * Queries the host environment.
+   */
+  host = (): Host => {
+
+    const ctx = this._ctx.select(
+      "host",
+    )
+    return new Host(ctx)
+  }
+
+  /**
    * Returns a file containing an http remote url content.
    * @param url HTTP url to get the content from (e.g., "https://docs.dagger.io").
    * @param opts.name File name to use for the file. Defaults to the last part of the URL.
@@ -18218,29 +19484,13 @@ export class Client extends BaseClient {
    * @param opts.authHeader Secret used to populate the Authorization HTTP header
    * @param opts.experimentalServiceHost A service which must be started before the URL is fetched.
    */
-  http = (url: string, opts?: ClientHttpOpts): File => {
+  http = (url: string, opts?: ClientHTTPOpts): File => {
 
     const ctx = this._ctx.select(
       "http",
       { url, ...opts },
     )
     return new File(ctx)
-  }
-
-  /**
-   * Parse a name in any casing into words.
-   * 
-   * Known acronyms and terms come from the naming dictionary; everything else falls back to the case heuristic. Errors on non-ASCII input, input with no letters or digits, or input over 256 bytes.
-   * @param name The name to parse.
-   * @experimental
-   */
-  identifier = (name: string): Identifier => {
-
-    const ctx = this._ctx.select(
-      "identifier",
-      { name },
-    )
-    return new Identifier(ctx)
   }
 
   /**
@@ -18317,22 +19567,17 @@ export class Client extends BaseClient {
   }
 
   /**
-   * The acronyms and terms used to parse and format identifiers.
+   * The engine's identifier naming rules at an engine version.
+   * @param opts.version The engine version to answer for, e.g. the engine version a module declares. Defaults to the caller's. Normalized as a module's is: a version past the engine's is capped at the engine's own.
    * @experimental
    */
-  namingDictionary = async (): Promise<NamingTerm[]> => {
-    type namingDictionary = {
-      id: ID
-    }
+  naming = (opts?: ClientNamingOpts): Naming => {
 
     const ctx = this._ctx.select(
-      "namingDictionary",
-    ).select("id")
-
-    const response: Awaited<namingDictionary[]> = await ctx.execute()
-
-    
-    return response.map((r) => new NamingTerm(ctx.copy().selectNode(r.id, "NamingTerm")))
+      "naming",
+      { ...opts },
+    )
+    return new Naming(ctx)
   }
 
   /**
@@ -18423,6 +19668,24 @@ export class Client extends BaseClient {
   }
 
   /**
+   * Name the current session.
+   * 
+   * The title renames the session wherever its telemetry is shown (the calling client's primary span, e.g. the CLI's command span) and labels its engine archive, as listed by dagger agent --resume. The latest title wins. Only the session's main client may set it.
+   * @param title The title, sanitized to a single printable line.
+   * @experimental
+   */
+  setSessionTitle = async (title: string): Promise<void> => {
+    const ctx = this._ctx.select(
+      "setSessionTitle",
+      { title},
+    )
+
+    await ctx.execute()
+
+    
+  }
+
+  /**
    * Creates source map metadata.
    * @param filename The filename from the module source.
    * @param line The line number within the filename.
@@ -18435,6 +19698,25 @@ export class Client extends BaseClient {
       { filename, line, column },
     )
     return new SourceMap(ctx)
+  }
+
+  /**
+   * Constructs an SSHFS volume.
+   * @param endpoint SSHFS endpoint URL in the form sshfs://user@host[:port]/absolute/path.
+   * @param privateKey Private key secret used to authenticate to the remote host.
+   * @param opts.knownHosts known_hosts material used to verify the remote host key. Required unless insecureSkipHostKeyCheck is true.
+   * @param opts.cacheKey Optional cache equivalence key. If set, volumes with the same cacheKey may be considered equivalent for cache lookups, still subject to their resource dependencies.
+   * @param opts.insecureSkipHostKeyCheck Disable SSH host key verification. This is insecure and must be explicitly opted into.
+   * @param opts.experimentalServiceHost Service to use as the SSHFS network endpoint while verifying the original host key.
+   * @param opts.followSymlinks Resolve symlinks on the remote host, so they appear as the files and directories they point to. Without it, absolute symlinks and symlinks containing ".." can't be read. With it, creating a symlink in the volume fails.
+   */
+  sshfsVolume = (endpoint: string, privateKey: Secret, opts?: ClientSSHFSVolumeOpts): Volume => {
+
+    const ctx = this._ctx.select(
+      "sshfsVolume",
+      { endpoint, privateKey, ...opts },
+    )
+    return new Volume(ctx)
   }
 
   /**
@@ -21064,9 +22346,9 @@ export class Workspace extends BaseClient {
   }
 
   /**
-   * Return this workspace with a directory mounted read-only at the given path, without mutating the source.
+   * Return this workspace with a directory mounted at the given path, without mutating the source.
    * 
-   * Mounted content is readable through the normal workspace file tools but shadows the source at the mount path and stays out of the pending changeset: it never appears in changes, is never exported, and cannot be modified.
+   * Mounted content is readable and editable through the normal workspace file tools but shadows the source at the mount path and stays out of the pending changeset: neither it nor edits to it appear in changes or are exported. Use withoutMount to remove the mount.
    * @param path Location of the mounted directory. Relative paths resolve from the workspace cwd.
    * @param source Directory to mount.
    */
@@ -21080,9 +22362,9 @@ export class Workspace extends BaseClient {
   }
 
   /**
-   * Return this workspace with a file mounted read-only at the given path, without mutating the source.
+   * Return this workspace with a file mounted at the given path, without mutating the source.
    * 
-   * Mounted content is readable through the normal workspace file tools but shadows the source at the mount path and stays out of the pending changeset: it never appears in changes, is never exported, and cannot be modified.
+   * Mounted content is readable and editable through the normal workspace file tools but shadows the source at the mount path and stays out of the pending changeset: neither it nor edits to it appear in changes or are exported. Use withoutMount to remove the mount.
    * @param path Location of the mounted file. Relative paths resolve from the workspace cwd.
    * @param source File to mount.
    */
@@ -21129,7 +22411,7 @@ export class Workspace extends BaseClient {
   /**
    * Return this workspace with the given Git-compatible patch file applied, without mutating the source.
    * 
-   * Paths in the patch are relative to the workspace root, whatever its cwd, as `git diff` writes them. Patching a path at or under a mount is an error.
+   * Paths in the patch are relative to the workspace root, whatever its cwd, as `git diff` writes them. Sections for paths in a mount apply to the mounted content; a section cannot move a file across a mount boundary or delete a mount point.
    * @param patch File containing the patch to apply
    * @param opts.onConflict How to handle hunks that no longer apply to the target content: fail (default), or apply what fits and leave git-style conflict markers where it doesn't.
    * @experimental
@@ -21174,10 +22456,10 @@ export class Workspace extends BaseClient {
    * @param opts.here Write to the workspace config directory at the workspace cwd.
    * @param opts.asSdkName Optional override for the SDK name conventionally derived from the installed module name.
    */
-  withSDK = (ref: string, opts?: WorkspaceWithSdkOpts): Workspace => {
+  withSdk = (ref: string, opts?: WorkspaceWithSDKOpts): Workspace => {
 
     const ctx = this._ctx.select(
-      "withSDK",
+      "withSdk",
       { ref, ...opts },
     )
     return new Workspace(ctx)
@@ -21411,10 +22693,10 @@ export class Workspace extends BaseClient {
    * @param name Name of the installed SDK entry to remove.
    * @param opts.here Write to the workspace config directory at the workspace cwd.
    */
-  withoutSDK = (name: string, opts?: WorkspaceWithoutSdkOpts): Workspace => {
+  withoutSdk = (name: string, opts?: WorkspaceWithoutSDKOpts): Workspace => {
 
     const ctx = this._ctx.select(
-      "withoutSDK",
+      "withoutSdk",
       { name, ...opts },
     )
     return new Workspace(ctx)
@@ -22276,6 +23558,31 @@ export class WorkspaceSDK extends BaseClient {
 
     
     return response
+  }
+
+  /**
+   * The value a setting records in this SDK's scope settings, as a native JSON value.
+   * 
+   * Reads [sdks.<name>.scopes."<scope>".settings] from the workspace config, in the scope whose key resolves to path. The setting key is matched without regard to case.
+   * 
+   * Null when no scope resolves to path, or the scope records no such setting. Fails when the config is invalid, path escapes the workspace root, key matches several recorded settings, or the value cannot be represented as JSON.
+   * 
+   * Fails when this SDK is no longer installed in the workspace config, even if Workspace.sdk returned it earlier.
+   * @param path Scope path, relative to the workspace cwd or absolute from the workspace root.
+   * @param key Setting name, matched without regard to case.
+   */
+  scopeSetting = async (path: string, key: string): Promise<JSONValue | null> => {
+    const ctx = this._ctx.select(
+      "scopeSetting",
+      { path, key},
+    ).select("id")
+
+    const response: Awaited<string | null> = await ctx.execute()
+
+    if (response === null) {
+      return null
+    }
+    return new JSONValue(ctx.copy().selectNode(response, "JSONValue"))
   }
 }
 

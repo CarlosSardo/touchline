@@ -9,7 +9,7 @@ description: >-
   Dagger 1.0 workspace model, the TypeScript SDK, checks, services, secrets,
   caching and multi-platform image builds.
 license: Apache-2.0
-compatibility: "Docker and the Dagger CLI v1.0.0-beta.21 (pinned in scripts/ci.sh). Modules in TypeScript."
+compatibility: "Docker and the Dagger CLI v1.0.0-beta.31 (pinned in scripts/ci.sh). Modules in TypeScript."
 metadata:
   author: terminal-skills (adapted for Touchline and Dagger 1.0)
   version: "2.0.0"
@@ -25,7 +25,7 @@ metadata:
 
 Dagger runs CI/CD pipelines written in TypeScript, Python or Go in containers on a Dagger engine. Every step is cached and runs the same way on a laptop and in GitHub Actions, so CI can be tested before pushing.
 
-This skill targets **Dagger 1.0** (`v1.0.0-beta.21`). 1.0 renamed most 0.x commands; never emit the 0.x forms in the right-hand column of the table below.
+This skill targets **Dagger 1.0** (`v1.0.0-beta.31`). 1.0 renamed most 0.x commands; never emit the 0.x forms in the right-hand column of the table below.
 
 | Dagger 1.0 | 0.x (do not use) |
 |---|---|
@@ -58,7 +58,7 @@ Files: `dagger.toml` (workspace config), `dagger.lock` (pinned images and git re
 
 ```bash
 # Pinned and checksum-verified; scripts/ci.sh does this automatically
-VER=1.0.0-beta.21
+VER=1.0.0-beta.31
 curl -fsSLO https://dl.dagger.io/dagger/releases/$VER/dagger_v${VER}_linux_amd64.tar.gz
 curl -fsSL https://dl.dagger.io/dagger/releases/$VER/checksums.txt | grep " dagger_v${VER}_linux_amd64.tar.gz$" | sha256sum -c -
 tar -xzf dagger_v${VER}_linux_amd64.tar.gz dagger && mv dagger ~/.local/bin/

@@ -15,7 +15,7 @@
 # `all` runs static first and, if it passes, backend, world and e2e in parallel, like .github/workflows/ci.yml.
 set -euo pipefail
 
-DAGGER_VERSION=1.0.0-beta.21
+DAGGER_VERSION=1.0.0-beta.31
 SUITES=(static backend world e2e)
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
