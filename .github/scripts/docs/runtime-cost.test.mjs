@@ -108,7 +108,7 @@ for (const mode of ["cached", "fresh", "cap", "bad-provenance", "build-failure"]
       copilot: `
         const {appendFileSync}=require("node:fs");
         const assert=require("node:assert/strict");
-        if(process.argv[2]==="--version"){console.log("1.0.105");process.exit(0);}
+        if(process.argv[2]==="--version"){console.log("1.0.120");process.exit(0);}
         assert.equal(process.env.DOCS_ACTIONS_TOKEN,undefined);
         assert.equal(process.env.GH_TOKEN,undefined);
         appendFileSync(process.env.TEST_TRACE,"model\\n");
