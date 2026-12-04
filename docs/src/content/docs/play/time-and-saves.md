@@ -58,6 +58,6 @@ At rollover, the game resolves league movement and histories, resets relevant se
 
 An application update does not automatically regenerate your career. Older careers can have smaller worlds and already-drawn calendars. Historical planning notes describe an explicit world-expansion workflow, but the current player interface does not expose that control. Do not follow those notes as an in-game procedure, or start a new career expecting it to upgrade the old one.
 
-Older checkpoints may lack data added by later releases. Compatibility backfills do not reconstruct every historical injury or event; an empty past-history panel is not proof that nothing ever happened.
+Checkpoints from a world older than version 4 cannot be imported or restored: the football world has been rebuilt, so start a new career instead. Older checkpoints may lack data added by later releases. Compatibility backfills do not reconstruct every historical injury or event; an empty past-history panel is not proof that nothing ever happened.
 
 For choosing the right advance interval throughout the year, see [season planning](strategy.md).
