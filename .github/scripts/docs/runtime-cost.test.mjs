@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { policyDigest, verdictArtifactName } from "./review-cost.mjs";
 
-for (const mode of ["cached", "fresh", "cap", "blocked", "bad-provenance", "build-failure"]) {
+for (const mode of ["fresh", "cap", "blocked", "build-failure"]) {
   test(`PR review subprocess integration: ${mode}`, (t) => {
     const directory = mkdtempSync(path.join(os.tmpdir(), "touchline-cost-runtime-"));
     t.after(() => rmSync(directory, { recursive: true, force: true }));
@@ -44,11 +43,6 @@ for (const mode of ["cached", "fresh", "cap", "blocked", "bad-provenance", "buil
         assert.equal(process.env[name], undefined, name);
       appendFileSync(process.env.TEST_TRACE, "validate\\n");
     `);
-    const entries = execFileSync("git", ["-C", trusted, "ls-tree", "-r", base, "--",
-      ".github/scripts/docs", ".github/agents/docs-writer.agent.md",
-      ".github/agents/docs-fact-checker.agent.md", ".github/workflows/docs-maintenance.yml"],
-    { encoding: "utf8" }).trimEnd();
-    const identity = { head, base, tree: git("rev-parse", "HEAD^{tree}"), policy: policyDigest(entries) };
     const report = {
       schemaVersion: 1, headSha: head, baseSha: base, claims: [{ status: "supported" }],
       omissions: [], coverage: { reviewedFiles: ["README.md"], unreviewedFiles: [] },
@@ -59,10 +53,6 @@ for (const mode of ["cached", "fresh", "cap", "blocked", "bad-provenance", "buil
       created_at: new Date().toISOString(),
       run_started_at: new Date().toISOString(),
       pull_requests: [{ number: 35, head: { sha: head }, base: { sha: base } }],
-    };
-    const envelope = {
-      schemaVersion: 1, runId: 21, runAttempt: 1, repository: "fixture/repo",
-      prNumber: 35, identity, report,
     };
     const scripts = {
       gh: `
@@ -80,23 +70,13 @@ for (const mode of ["cached", "fresh", "cap", "blocked", "bad-provenance", "buil
         else {
           assert.equal(process.env.GH_TOKEN,"actions-fixture");
           assert.equal(process.env.COPILOT_GITHUB_TOKEN,undefined);
-          if(endpoint.includes("/actions/artifacts?")) console.log(JSON.stringify({
-            total_count:process.env.TEST_MODE==="cached"||process.env.TEST_MODE==="bad-provenance"?1:0,
-            artifacts:process.env.TEST_MODE==="cached"||process.env.TEST_MODE==="bad-provenance"?
-              [{id:11,name:process.env.TEST_ARTIFACT_NAME,workflow_run:{id:21},expired:false}]:[]
-          }));
-          else if(endpoint.endsWith("/zip")) console.log("fixture-archive");
-          else if(endpoint.includes("/attempts/")) console.log(JSON.stringify({
-            ...run,head_sha:process.env.TEST_MODE==="bad-provenance"?"0".repeat(40):run.head_sha
-          }));
-          else if(endpoint.includes("/runs?")) console.log(JSON.stringify({
+          if(endpoint.includes("/runs?")) console.log(JSON.stringify({
             total_count:process.env.TEST_MODE==="cap"?1:0,
             workflow_runs:process.env.TEST_MODE==="cap"?[{...run,run_attempt:3}]:[]
           }));
           else throw new Error("Unexpected API: "+endpoint);
         }
       `,
-      unzip: 'console.log(process.env.TEST_ENVELOPE);',
       npm: `
         const {appendFileSync}=require("node:fs");
         const assert=require("node:assert/strict");
@@ -126,7 +106,6 @@ for (const mode of ["cached", "fresh", "cap", "blocked", "bad-provenance", "buil
     put(event, JSON.stringify({ pull_request: { number: 35 } }));
     const trace = path.join(directory, "trace");
     const output = path.join(directory, "output");
-    const verdict = path.join(directory, "verdict");
     const result = spawnSync(process.execPath, [
       new URL("./runtime.mjs", import.meta.url).pathname, "verify-pr",
       "--trusted-root", trusted, "--candidate-root", root, "--base", base, "--head", head,
@@ -135,34 +114,30 @@ for (const mode of ["cached", "fresh", "cap", "blocked", "bad-provenance", "buil
       env: {
         ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}`,
         GH_TOKEN: "policy-fixture", COPILOT_GITHUB_TOKEN: "copilot-fixture",
-        DOCS_ACTIONS_TOKEN: "actions-fixture", DOCS_VERDICT_OUTPUT: verdict,
+        DOCS_ACTIONS_TOKEN: "actions-fixture",
         DOCS_TRUSTED_ROOT: trusted, GITHUB_REPOSITORY: "fixture/repo",
         GITHUB_HEAD_REPOSITORY: "fixture/repo", GITHUB_EVENT_PATH: event,
         GITHUB_RUN_ID: "99", GITHUB_RUN_ATTEMPT: "1", GITHUB_OUTPUT: output,
         TEST_MODE: mode, TEST_TRACE: trace, TEST_RUN: JSON.stringify(run),
-        TEST_ENVELOPE: JSON.stringify(envelope), TEST_REPORT: JSON.stringify(mode === "blocked"
+        TEST_REPORT: JSON.stringify(mode === "blocked"
           ? { ...report, claims: [{ id: "c1", status: "contradicted", claim: "stale" }] } : report),
-        TEST_ARTIFACT_NAME: verdictArtifactName(identity),
       },
     });
     const calls = readFileSync(trace, "utf8").trim().split("\n");
-    const passes = mode === "cached" || mode === "fresh";
+    const passes = mode === "fresh";
     const warns = mode === "cap" || mode === "blocked";
     assert.equal(result.status, passes || warns ? 0 : 1, result.stderr);
     assert.equal(calls.filter((entry) => entry === "model").length, mode === "fresh" || mode === "blocked" ? 1 : 0);
     if (warns) {
       assert.match(result.stdout, /::warning title=Docs maintenance::/);
-      assert.ok(!existsSync(path.join(verdict, "docs-verdict.json")));
     }
     assert.ok(calls.indexOf("build") >= 0);
     if (passes) {
       assert.equal(calls.at(-1), "validate");
-      assert.deepEqual(JSON.parse(readFileSync(path.join(verdict, "docs-verdict.json"))).report, report);
-      assert.match(readFileSync(output, "utf8"), new RegExp(verdictArtifactName(identity)));
+      assert.match(result.stdout, /Pull request verification passed/);
     }
     if (mode === "cap") assert.match(result.stdout, /daily cap reached/);
     if (mode === "blocked") assert.match(result.stdout, /blocking findings.*contradicted/s);
-    if (mode === "bad-provenance") assert.match(result.stderr, /provenance/);
     if (mode === "build-failure") assert.ok(!calls.some((entry) => entry.includes("/actions/")));
   });
 }

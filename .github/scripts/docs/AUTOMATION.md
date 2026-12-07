@@ -4,8 +4,8 @@
 docs-only changes and performs a full guide baseline on every source or
 automation-policy review. Every current guide is checked against the exact
 current implementation. Earlier reports, commit titles/authors, PR metadata,
-and tags never establish a main source-review boundary. Only an authenticated
-identical-input PR verdict can avoid repeating that same independent review.
+and tags never establish a main source-review boundary. Verdicts are never cached
+or reused; each review runs the independent checker again.
 
 The workflow has three trust boundaries:
 
@@ -104,9 +104,8 @@ closed.
 No verification tags, tag rulesets, Checks write permission, or organization
 migration are required. If a full review finds no documentation changes, the
 run succeeds without creating a commit, tag, or PR. Its result does not exempt
-any content from the next full review. Authenticated cached provenance is a
-separate PR-only cost control described below; main writer reviews never reuse
-an earlier baseline.
+any content from the next full review; neither main nor PR reviews reuse an
+earlier report.
 
 ## PR review cost controls
 
@@ -117,27 +116,20 @@ site build and link checks run before a paid checker request; maintenance also
 builds the source site before invoking its writer and each candidate before its
 independent checker.
 
-A passing independent PR report may be reused only for the identical head SHA,
-head tree, base SHA and digest of the trusted workflow, runtime, validators and
-agent profiles. The candidate workflow must exactly match the trusted base
-workflow. The runtime downloads its verdict artifact using read-only Actions
-access, verifies the GitHub-hosted run/attempt is a successful `pull_request`
-execution of the expected workflow on that exact PR/head/base, and reruns the
-protected report validator on the clean exact checkout. No passing skip-only
-check, title, author, branch name, PR comment, tag or model-awarded result is
-provenance. Artifacts expire after seven days; missing/expired provenance requires
-a fresh budgeted review, and malformed/inaccessible provenance fails closed.
-Neither cached nor fresh reports replace current deterministic site checks.
-The read-only Actions token is removed from build and agent subprocesses.
+The candidate workflow must exactly match the trusted base workflow. Passing
+PR reports are not stored or reused: every review that reaches AI runs a fresh
+independent check, and the protected report validator runs on the clean exact
+checkout. Neither the check nor its report replaces the current deterministic
+site checks. The read-only Actions token, used only for the daily review budget,
+is removed from build and agent subprocesses.
 
 At most one fresh PR-review workflow start per PR per UTC day may reach AI.
 The cap conservatively counts previous failed/cancelled runs and rerun attempts,
-including runs that stopped before AI; authenticated reuse is checked before the
-cap and does not call the model. At the cap, the check logs an explicit
-`::warning::` and exits 0 without calling the model or saving a verdict, rather
+including runs that stopped before AI. At the cap, the check logs an explicit
+`::warning::` and exits 0 without calling the model, rather
 than delaying itself or creating a new run. The same applies when `main` has
 moved on (a stale check) and when the checker reports blocking findings: the
-findings are shown as a warning and no passing verdict is stored for reuse.
+findings are shown as a warning.
 Security checks (screenshot/image provenance, forks, workflow or policy
 mismatch, writer path scope, provenance and history errors) still fail. There is no next-day scheduler or unbounded retry. An unavailable or
 truncated Actions history fails closed. For reruns of old run IDs, the cap uses the most recent attempt's start
