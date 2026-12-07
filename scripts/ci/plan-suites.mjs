@@ -13,10 +13,8 @@ const sourceRequiredPath = (value) =>
   value !== ".mcp.json" &&
   !value.startsWith(".github/agents/") &&
   !value.startsWith(".github/skills/") &&
-  !value.startsWith(".github/scripts/docs/") &&
   !value.startsWith("docs/") &&
-  value !== ".github/workflows/docs.yml" &&
-  value !== ".github/workflows/docs-maintenance.yml";
+  value !== ".github/workflows/docs.yml";
 
 export function requiresApplicationCi(paths) {
   if (!Array.isArray(paths) || paths.some((value) => typeof value !== "string")) {
