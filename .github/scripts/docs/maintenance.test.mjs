@@ -301,6 +301,37 @@ test("image references cannot be added or changed without authenticated provenan
   );
 });
 
+test("badge URLs can be swapped for other badge URLs but every other image change fails closed", () => {
+  const { root } = createRepository();
+  const ciBadge = "https://github.com/CarlosSardo/touchline/actions/workflows/ci.yml/badge.svg";
+  writeFileSync(path.join(root, "README.md"), [
+    "[![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql)](https://www.postgresql.org/)",
+    `[![CI](${ciBadge})](https://example.invalid/ci)`,
+    "![Screenshot](website/public/images/game/example.png)",
+    "",
+  ].join("\n"));
+  const base = commit(root, "existing badges");
+
+  writeFileSync(path.join(root, "README.md"), [
+    "[![PostgreSQL 19](https://img.shields.io/badge/PostgreSQL-19-4169E1?logo=postgresql)](https://www.postgresql.org/)",
+    `[![CI](${ciBadge}?branch=main)](https://example.invalid/ci)`,
+    "![Screenshot](website/public/images/game/example.png)",
+    "",
+  ].join("\n"));
+  assert.doesNotThrow(() => validateDocumentationDiff(root, base, commit(root, "update badges")));
+
+  for (const [label, lines] of [
+    ["badge to non-badge", ["![PostgreSQL](https://example.invalid/pg.svg)", `![CI](${ciBadge})`, "![Screenshot](website/public/images/game/example.png)"]],
+    ["non-badge image edit", ["![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql)", `![CI](${ciBadge})`, "![Screenshot](website/public/images/game/other.png)"]],
+    ["added badge", ["![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql)", "![New](https://img.shields.io/badge/new-1-blue)", `![CI](${ciBadge})`, "![Screenshot](website/public/images/game/example.png)"]],
+    ["other repo workflow badge", ["![PostgreSQL 18](https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql)", "![CI](https://github.com/attacker/repo/actions/workflows/ci.yml/badge.svg)", "![Screenshot](website/public/images/game/example.png)"]],
+  ]) {
+    writeFileSync(path.join(root, "README.md"), [...lines, ""].join("\n"));
+    const head = commit(root, label);
+    assert.throws(() => validateDocumentationDiff(root, base, head), /Image references/, label);
+  }
+});
+
 test("badge hyperlinks are independent of image src/alt and ambiguous images fail closed", () => {
   const { root } = createRepository();
   writeFileSync(path.join(root, "README.md"), "[![Docs](https://example.invalid/badge.svg)](website/)\n");
