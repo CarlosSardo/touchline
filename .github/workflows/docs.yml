@@ -2,7 +2,7 @@ name: Docs
 
 # Builds and verifies the static documentation site in docs/ (Astro + Tailwind CSS + Pagefind) on pull requests
 # and relevant pushes to main (docs/src/lib/routes.mjs ROOT_DOCS lists the root Markdown rendered in place).
-# Every PR builds the site, including stacked PRs; docs-maintenance.yml owns the required docs verification context.
+# Every PR builds the site, including stacked PRs.
 # The site is an isolated npm package: app CI (ci.yml, the Dagger pipeline)
 # ignores docs/** and Markdown, and this workflow never builds or deploys the game.
 # Pages only receives a site whose build and link/anchor/search checks passed, so a failing change leaves the

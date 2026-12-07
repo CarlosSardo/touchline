@@ -10,12 +10,10 @@ const ignoredPaths = new Map([
   [".copilot/**", [".copilot/settings.json"]],
   [".vscode/**", [".vscode/settings.json"]],
   [".mcp.json", [".mcp.json"]],
-  [".github/agents/**", [".github/agents/docs-writer.agent.yml"]],
+  [".github/agents/**", [".github/agents/example.agent.md"]],
   [".github/skills/**", [".github/skills/docs/verify.mjs"]],
-  [".github/scripts/docs/**", [".github/scripts/docs/runtime.mjs", ".github/scripts/docs/nested/check.mjs"]],
   ["docs/**", ["docs/src/pages/index.astro", "docs/src/content/docs/guide.mdx"]],
   [".github/workflows/docs.yml", [".github/workflows/docs.yml"]],
-  [".github/workflows/docs-maintenance.yml", [".github/workflows/docs-maintenance.yml"]],
 ]);
 const ignoredSamples = [...ignoredPaths.values()].flat();
 const ciWorkflow = readFileSync(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8");
@@ -39,8 +37,8 @@ test("application and non-ignored automation changes require CI suites", () => {
     ".github/workflows/ci.yml",
     ".github/workflows/cd.yml",
     ".github/scripts/other.mjs",
-    ".github/scripts/docs-other/runtime.mjs",
-    ".github/workflows/docs-maintenance.yml.bak",
+    ".github/scripts/docs/runtime.mjs",
+    ".github/workflows/docs.yml.bak",
     "scripts/ci/plan-suites.mjs",
   ]) {
     assert.equal(requiresApplicationCi([path]), true, path);
@@ -48,18 +46,12 @@ test("application and non-ignored automation changes require CI suites", () => {
   }
 });
 
-test("every PR keeps the unfiltered Required CI gate and docs automation tests", () => {
+test("every PR keeps the unfiltered Required CI gate", () => {
   const pullRequest = ciWorkflow.match(/^  pull_request:\n([\s\S]*?)(?=^\S)/m)?.[1];
   assert.ok(pullRequest, "pull_request trigger must exist");
   assert.doesNotMatch(pullRequest, /\bpaths(?:-ignore)?:/);
   assert.match(ciWorkflow, /name: Required CI/);
   assert.match(ciWorkflow, /run: node --test scripts\/ci\/plan-suites\.test\.mjs/);
-  const docsWorkflow = readFileSync(new URL("../../.github/workflows/docs-maintenance.yml", import.meta.url), "utf8");
-  const docsPullRequest = docsWorkflow.match(/^  pull_request:\n([\s\S]*?)(?=^\S)/m)?.[1];
-  assert.ok(docsPullRequest, "docs automation must run on pull requests");
-  assert.doesNotMatch(docsPullRequest, /\bpaths(?:-ignore)?:/);
-  assert.match(docsWorkflow, /run: node --test candidate\/\.github\/scripts\/docs\/\*\.test\.mjs/);
-  assert.match(docsWorkflow, /run: node --test trusted\/\.github\/scripts\/docs\/maintenance\.test\.mjs trusted\/\.github\/scripts\/docs\/runtime\.test\.mjs/);
 });
 
 test("invalid path inventories fail rather than silently skipping CI", () => {
