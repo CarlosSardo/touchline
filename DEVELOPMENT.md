@@ -20,7 +20,7 @@ This is the operational source of truth for building, testing and running Touchl
 
 ## Local development
 
-Use **Node.js 24.11 or newer**, npm and Docker Compose, or an existing PostgreSQL 18 instance. [.nvmrc](.nvmrc) selects the repository's Node version; [package.json](package.json) defines the supported commands.
+Use **Node.js 24.11 or newer**, npm and Docker Compose, or an existing PostgreSQL 19 instance. [.nvmrc](.nvmrc) selects the repository's Node version; [package.json](package.json) defines the supported commands.
 
 Run these commands from the repository root, against a **new local development database**:
 
@@ -51,7 +51,7 @@ For a smaller generated world, replace the seed command with:
 npm run db:seed -- --seed touchline-2026 --nations PT,IE --apply --yes
 ```
 
-Without Docker, set `SQL_HOST`, `SQL_PORT`, `SQL_DATABASE`, `SQL_USER` and `SQL_PASSWORD` for PostgreSQL 18. The database must already exist and be owned by the application role. Local development defaults to `SQL_SCHEMA=public` and no sign-in; it does **not** prove hosted authentication or per-account isolation.
+Without Docker, set `SQL_HOST`, `SQL_PORT`, `SQL_DATABASE`, `SQL_USER` and `SQL_PASSWORD` for PostgreSQL 19. The database must already exist and be owned by the application role. Local development defaults to `SQL_SCHEMA=public` and no sign-in; it does **not** prove hosted authentication or per-account isolation.
 
 Startup never creates the account registry, migrates schemas or seeds a career. Never reseed to repair an existing career.
 
@@ -122,7 +122,7 @@ npm run test:local -- npm run verify -- --parallel
 npm run test:local -- npx vitest run server/draw.test.ts
 ```
 
-`test:local` starts PostgreSQL 18 on `127.0.0.1:54329` using Compose project `touchline-checks` and [deploy/compose.test.yaml](deploy/compose.test.yaml). Generated credentials stay in ignored `.env.test.local`. It selects the `touchline_checks` database and enables SQL integration/save suites. With no command it runs `npm test`.
+`test:local` starts PostgreSQL 19 on `127.0.0.1:54329` using Compose project `touchline-checks` and [deploy/compose.test.yaml](deploy/compose.test.yaml). Generated credentials stay in ignored `.env.test.local`. It selects the `touchline_checks` database and enables SQL integration/save suites. With no command it runs `npm test`.
 
 For an already-running **loopback** PostgreSQL, export `SQL_HOST`, `SQL_PORT`, `SQL_USER`, `SQL_PASSWORD`, then use:
 
@@ -177,7 +177,7 @@ The root [compose.yaml](compose.yaml) contains:
 
 | Service | Boundary |
 | --- | --- |
-| `postgres` | Official PostgreSQL 18; `postgres-data` volume mounted at `/var/lib/postgresql`; host port loopback-only |
+| `postgres` | Official PostgreSQL 19; `postgres-data` volume mounted at `/var/lib/postgresql`; host port loopback-only |
 | `app` | React static UI and Express API; loopback host port 3001; 2 GB memory limit |
 | `caddy` | Optional `https` profile; ports 80/443 and persistent TLS/config volumes |
 
@@ -204,7 +204,7 @@ With an existing proxy or tunnel, leave `TOUCHLINE_BIND=127.0.0.1`, forward to `
 
 ## Existing PostgreSQL and reverse proxy
 
-[deploy/compose.external-postgres.yaml](deploy/compose.external-postgres.yaml) runs **only the app**. Put it as `compose.yaml` beside the host's `.env`, outside the source checkout if necessary. Provision a PostgreSQL 18 database and non-superuser owner role first.
+[deploy/compose.external-postgres.yaml](deploy/compose.external-postgres.yaml) runs **only the app**. Put it as `compose.yaml` beside the host's `.env`, outside the source checkout if necessary. Provision a PostgreSQL 19 database and non-superuser owner role first.
 
 Set `SQL_HOST` to the database container's network name, `POSTGRES_NETWORK` to its existing Docker network (default `postgres`), and explicitly set `TOUCHLINE_PORT` to the loopback port expected by the proxy. The app must reach `OIDC_ISSUER` over HTTPS from inside its container. If the hostname only resolves on the host, an operator-managed `extra_hosts` mapping may be needed.
 
