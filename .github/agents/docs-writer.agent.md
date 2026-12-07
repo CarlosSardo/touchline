@@ -25,6 +25,12 @@ You may edit only these documentation files:
 - Markdown files under the selected site's `website/src/content/docs/` or
   `docs/src/content/docs/` (exactly one site root exists)
 
+Do not add, remove, or change image markup (Markdown images or `<img>` tags),
+including alt text and URLs; the runtime rejects such changes and the run
+fails. The only exception is an outdated badge: you may replace an existing
+`![alt](url)` badge with another whose URL is on `https://img.shields.io/` or is
+this repository's Actions workflow `badge.svg`, keeping the same image count.
+
 Do not edit images, source code, tests, workflow files, agent profiles, scripts,
 configuration, dependencies, generated site output, or any other path. Do not
 create symlinks, executable files, or binary assets. Do not run shell commands,
