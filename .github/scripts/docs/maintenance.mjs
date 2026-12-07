@@ -292,9 +292,28 @@ function assertImageMarkupUnchanged(filePath, baseSource, headSource, moves) {
     }
     return markup;
   }).sort();
-  if (JSON.stringify(original) !== JSON.stringify(imageMarkup(headSource))) {
+  const removed = [...original];
+  const added = [];
+  for (const markup of imageMarkup(headSource)) {
+    const index = removed.indexOf(markup);
+    if (index === -1) added.push(markup);
+    else removed.splice(index, 1);
+  }
+  if (removed.length !== added.length || ![...removed, ...added].every(isBadgeImage)) {
     throw new Error(`Image references cannot change without authenticated provenance: ${filePath}`);
   }
+}
+
+const BADGE_URL_PATTERNS = [
+  /^https:\/\/img\.shields\.io\/[^\s"'()<>\\]+$/,
+  /^https:\/\/github\.com\/CarlosSardo\/touchline\/actions\/workflows\/[A-Za-z0-9._-]+\.ya?ml\/badge\.svg(?:\?[^\s"'()<>\\]*)?$/,
+];
+
+// Badges are third-party status images rendered from their URL alone, so swapping one badge
+// URL for another needs no screenshot provenance. Anything else still fails closed.
+function isBadgeImage(markup) {
+  const match = /^!\[(?:\\.|[^\]\\\n])*\]\((https:\/\/[^\s()<>"'\\]+)\)$/.exec(markup);
+  return Boolean(match) && BADGE_URL_PATTERNS.some((pattern) => pattern.test(match[1]));
 }
 
 export function listChangedPaths(root, base, head) {
