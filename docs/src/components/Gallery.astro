@@ -42,32 +42,39 @@ const { shots } = Astro.props;
 </dialog>
 
 <script>
-  const dialog = document.querySelector<HTMLDialogElement>("[data-gallery-dialog]");
-  const image = document.querySelector<HTMLImageElement>("[data-gallery-image]");
-  const caption = document.querySelector<HTMLElement>("[data-gallery-caption]");
-  const triggers = [...document.querySelectorAll<HTMLButtonElement>("[data-gallery-open]")];
-  let index = 0;
-  const show = (i: number) => {
-    if (!dialog || !image || !caption) return;
-    index = (i + triggers.length) % triggers.length;
-    const thumb = triggers[index].querySelector("img")!;
-    image.src = thumb.currentSrc || thumb.src;
-    image.alt = thumb.alt;
-    caption.textContent = triggers[index].closest("figure")?.querySelector("figcaption")?.textContent ?? "";
-  };
-  triggers.forEach((t, i) =>
-    t.addEventListener("click", () => {
-      show(i);
-      dialog?.showModal();
-    }),
-  );
-  dialog?.querySelector("[data-gallery-prev]")?.addEventListener("click", () => show(index - 1));
-  dialog?.querySelector("[data-gallery-next]")?.addEventListener("click", () => show(index + 1));
-  dialog?.querySelector("[data-gallery-close]")?.addEventListener("click", () => dialog.close());
-  dialog?.addEventListener("click", (e) => e.target === dialog && dialog.close());
-  dialog?.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowLeft") show(index - 1);
-    if (e.key === "ArrowRight") show(index + 1);
+  let controller: AbortController | undefined;
+  document.addEventListener("astro:before-swap", () => controller?.abort());
+  document.addEventListener("astro:page-load", () => {
+    controller?.abort();
+    controller = new AbortController();
+    const { signal } = controller;
+    const dialog = document.querySelector<HTMLDialogElement>("[data-gallery-dialog]");
+    const image = document.querySelector<HTMLImageElement>("[data-gallery-image]");
+    const caption = document.querySelector<HTMLElement>("[data-gallery-caption]");
+    const triggers = [...document.querySelectorAll<HTMLButtonElement>("[data-gallery-open]")];
+    let index = 0;
+    const show = (i: number) => {
+      if (!dialog || !image || !caption) return;
+      index = (i + triggers.length) % triggers.length;
+      const thumb = triggers[index].querySelector("img")!;
+      image.src = thumb.currentSrc || thumb.src;
+      image.alt = thumb.alt;
+      caption.textContent = triggers[index].closest("figure")?.querySelector("figcaption")?.textContent ?? "";
+    };
+    triggers.forEach((t, i) =>
+      t.addEventListener("click", () => {
+        show(i);
+        dialog?.showModal();
+      }, { signal }),
+    );
+    dialog?.querySelector("[data-gallery-prev]")?.addEventListener("click", () => show(index - 1), { signal });
+    dialog?.querySelector("[data-gallery-next]")?.addEventListener("click", () => show(index + 1), { signal });
+    dialog?.querySelector("[data-gallery-close]")?.addEventListener("click", () => dialog.close(), { signal });
+    dialog?.addEventListener("click", (e) => e.target === dialog && dialog.close(), { signal });
+    dialog?.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft") show(index - 1);
+      if (e.key === "ArrowRight") show(index + 1);
+    }, { signal });
+    dialog?.addEventListener("close", () => triggers[index]?.focus(), { signal });
   });
-  dialog?.addEventListener("close", () => triggers[index]?.focus());
 </script>
