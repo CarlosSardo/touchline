@@ -30,11 +30,6 @@ import {
 import {
   assertDailyReviewBudget,
   DailyReviewCapReached,
-  policyDigest,
-  validateVerdict,
-  verdictArtifactName,
-  verdictIdentity,
-  VERDICT_FILE,
 } from "./review-cost.mjs";
 import { finalCheckerResponse } from "./cli-output.mjs";
 
@@ -513,19 +508,12 @@ function removeWorktree(root, directory) {
   }
 }
 
-function reviewIdentity(trustedRoot, candidateRoot, base, head) {
+function assertTrustedWorkflow(trustedRoot, candidateRoot, base, head) {
   const workflow = ".github/workflows/docs-maintenance.yml";
   if (git(trustedRoot, "rev-parse", `${base}:${workflow}`) !==
       git(candidateRoot, "rev-parse", `${head}:${workflow}`)) {
     throw new Error("Documentation reviews require the exact trusted workflow; land policy changes separately");
   }
-  const entries = git(trustedRoot, "ls-tree", "-r", base, "--",
-    ".github/scripts/docs", ".github/agents/docs-writer.agent.md",
-    ".github/agents/docs-fact-checker.agent.md", workflow);
-  return verdictIdentity({
-    head, base, tree: git(candidateRoot, "rev-parse", `${head}^{tree}`),
-    policy: policyDigest(entries),
-  });
 }
 
 function actionsApi(endpoint, { binary = false } = {}) {
@@ -535,33 +523,6 @@ function actionsApi(endpoint, { binary = false } = {}) {
   return execFileSync("gh", ["api", endpoint], {
     env, encoding: binary ? undefined : "utf8", maxBuffer: 16 * 1024 * 1024,
   });
-}
-
-function previousVerdict(identity, directory, prNumber) {
-  const name = verdictArtifactName(identity);
-  const response = JSON.parse(actionsApi(`repos/${REPO}/actions/artifacts?name=${name}&per_page=100`));
-  if (!Array.isArray(response.artifacts) || response.total_count >= 100) {
-    throw new Error("Cannot establish bounded verdict-artifact provenance");
-  }
-  for (const artifact of response.artifacts) {
-    if (artifact.expired) continue;
-    if (!Number.isSafeInteger(artifact.id) || artifact.id < 1 || artifact.name !== name) {
-      throw new Error("Verdict artifact identity is invalid");
-    }
-    const archive = path.join(directory, "verdict.zip");
-    writeFileSync(archive, actionsApi(`repos/${REPO}/actions/artifacts/${artifact.id}/zip`, { binary: true }));
-    const envelope = JSON.parse(command("unzip", ["-p", archive, VERDICT_FILE], {
-      maxBuffer: MAX_REPORT_BYTES + 64 * 1024,
-    }));
-    if (!Number.isSafeInteger(envelope.runAttempt) || envelope.runAttempt < 1 ||
-        envelope.runId !== artifact.workflow_run?.id) {
-      throw new Error("Verdict artifact attempt provenance is invalid");
-    }
-    const run = JSON.parse(actionsApi(`repos/${REPO}/actions/runs/${envelope.runId}/attempts/${envelope.runAttempt}`));
-    if (run.status !== "completed" || run.conclusion !== "success") continue;
-    return validateVerdict(envelope, identity, run, REPO, prNumber);
-  }
-  return null;
 }
 
 function enforceReviewBudget(prNumber) {
@@ -585,17 +546,6 @@ function enforceReviewBudget(prNumber) {
   });
 }
 
-function preserveVerdict(identity, report, prNumber) {
-  const directory = process.env.DOCS_VERDICT_OUTPUT;
-  if (!directory) throw new Error("Runtime-owned verdict output directory is required");
-  mkdirSync(directory, { recursive: false });
-  writeFileSync(path.join(directory, VERDICT_FILE), JSON.stringify({
-    schemaVersion: 1, repository: REPO, prNumber, identity, report,
-    runId: Number(process.env.GITHUB_RUN_ID), runAttempt: Number(process.env.GITHUB_RUN_ATTEMPT),
-  }), { flag: "wx", mode: 0o600 });
-  writeOutput("verdict_artifact", verdictArtifactName(identity));
-}
-
 async function verifyPullRequest({ trustedRoot, candidateRoot, base, head }) {
   trustedRoot = assertCheckout(trustedRoot, base);
   candidateRoot = assertCheckout(candidateRoot, head);
@@ -616,7 +566,7 @@ async function verifyPullRequest({ trustedRoot, candidateRoot, base, head }) {
     throw new Error("Documentation changes from forks cannot use the private Copilot credential");
   }
   assertAutomationPolicy();
-  const identity = reviewIdentity(trustedRoot, candidateRoot, base, head);
+  assertTrustedWorkflow(trustedRoot, candidateRoot, base, head);
   const prNumber = readEvent().pull_request?.number;
   if (!Number.isSafeInteger(prNumber) || prNumber < 1) throw new Error("A pull request number is required");
   const reportBase = base;
@@ -629,30 +579,23 @@ async function verifyPullRequest({ trustedRoot, candidateRoot, base, head }) {
   try {
     checkerWorktree = prepareCheckerWorktree(candidateRoot, head, checkerDirectory);
     runDocsVerification(checkerWorktree);
-    let report = previousVerdict(identity, privateDirectory, prNumber);
-    if (report) {
-      writeFileSync(reportPath, JSON.stringify(report), { flag: "wx", mode: 0o600 });
-      console.log("Reusing authenticated passing exact-input independent verdict; no model call.");
-      reportWithValidator({ root: checkerWorktree, candidateHead: head, reportBase, mode, reportPath });
-    } else {
-      try {
-        enforceReviewBudget(prNumber);
-      } catch (error) {
-        if (error instanceof DailyReviewCapReached) throw new DocsWarning(error.message);
-        throw error;
-      }
-      assertCopilotVersion();
-      const response = runCopilot(checkerWorktree, "docs-fact-checker", checkerPrompt({
-        head, base: reportBase, mode, changedPaths: reportPaths,
-      }), { readOnly: true });
-      try {
-        report = captureReport(response, reportPath);
-        reportWithValidator({ root: checkerWorktree, candidateHead: head, reportBase, mode, reportPath });
-      } catch (error) {
-        throw new DocsWarning(`Fact-checker reported blocking findings; no verdict was saved. ${safeFeedback(error, report ?? error.report)}`);
-      }
+    try {
+      enforceReviewBudget(prNumber);
+    } catch (error) {
+      if (error instanceof DailyReviewCapReached) throw new DocsWarning(error.message);
+      throw error;
     }
-    preserveVerdict(identity, report, prNumber);
+    assertCopilotVersion();
+    const response = runCopilot(checkerWorktree, "docs-fact-checker", checkerPrompt({
+      head, base: reportBase, mode, changedPaths: reportPaths,
+    }), { readOnly: true });
+    let report;
+    try {
+      report = captureReport(response, reportPath);
+      reportWithValidator({ root: checkerWorktree, candidateHead: head, reportBase, mode, reportPath });
+    } catch (error) {
+      throw new DocsWarning(`Fact-checker reported blocking findings. ${safeFeedback(error, report ?? error.report)}`);
+    }
     console.log(`Pull request verification passed at ${head} (${report.claims.length} claims).`);
   } finally {
     if (checkerWorktree) removeWorktree(candidateRoot, checkerWorktree);
