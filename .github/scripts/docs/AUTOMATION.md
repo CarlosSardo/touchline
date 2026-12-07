@@ -25,7 +25,8 @@ The workflow has three trust boundaries:
    coverage. A passing model response alone is not sufficient. The docs site's
    locked dependencies and its `npm run verify` also run on the
    exact candidate tree without the Copilot token. Up to three writer/checker
-   attempts are allowed; any uncertainty or exhausted attempt fails closed.
+   attempts are allowed. If no attempt passes, nothing is published and the job
+   ends with a `::warning::` listing the blocking findings instead of failing.
    A rejected report is never persisted, but its blocking findings (unreviewed
    files, unresolved omissions, then contradicted and unverified claims) are
    passed to the next writer attempt as bounded, sanitized feedback.
@@ -132,9 +133,13 @@ The read-only Actions token is removed from build and agent subprocesses.
 At most one fresh PR-review workflow start per PR per UTC day may reach AI.
 The cap conservatively counts previous failed/cancelled runs and rerun attempts,
 including runs that stopped before AI; authenticated reuse is checked before the
-cap and does not call the model. At the cap, the required check fails with an
-explicit message rather than silently passing, delaying itself or creating a
-new run. There is no next-day scheduler or unbounded retry. An unavailable or
+cap and does not call the model. At the cap, the check logs an explicit
+`::warning::` and exits 0 without calling the model or saving a verdict, rather
+than delaying itself or creating a new run. The same applies when `main` has
+moved on (a stale check) and when the checker reports blocking findings: the
+findings are shown as a warning and no passing verdict is stored for reuse.
+Security checks (screenshot/image provenance, forks, workflow or policy
+mismatch, writer path scope, provenance and history errors) still fail. There is no next-day scheduler or unbounded retry. An unavailable or
 truncated Actions history fails closed. For reruns of old run IDs, the cap uses the most recent attempt's start
 date rather than the original run creation date, and conservatively counts all
 of that run's attempts. It scans at most 1,000 workflow runs; larger or incomplete

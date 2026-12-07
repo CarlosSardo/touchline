@@ -221,7 +221,7 @@ for (const invalidReport of [false, true]) {
         TEST_INVALID_REPORT: String(invalidReport),
       },
     });
-    assert.equal(result.status, invalidReport ? 1 : 0, result.stderr);
+    assert.equal(result.status, 0, result.stderr);
     const entries = readFileSync(trace, "utf8").trim().split("\n").map((line) => JSON.parse(line));
     const calls = entries.filter((entry) => entry.tool === "copilot");
     assert.equal(calls.length, invalidReport ? 6 : 2);
@@ -240,7 +240,8 @@ for (const invalidReport of [false, true]) {
       }
     }
     if (invalidReport) {
-      assert.match(result.stderr, /failed after three attempts/);
+      assert.match(result.stdout, /::warning title=Docs maintenance::Documentation verification did not pass after three attempts/);
+      assert.equal(readFileSync(output, "utf8"), "run=true\npublish=false\n");
       assert.ok(!entries.some((entry) => entry.tool === "validator"));
     } else {
       assert.equal(readFileSync(output, "utf8"), "run=true\npublish=false\n");

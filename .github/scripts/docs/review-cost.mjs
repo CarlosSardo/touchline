@@ -38,6 +38,8 @@ export function validateVerdict(envelope, expected, run, repository, prNumber) {
   return envelope.report;
 }
 
+export class DailyReviewCapReached extends Error {}
+
 export function assertDailyReviewBudget(runs, { prNumber, now = new Date(), currentRunId, currentAttempt }) {
   if (!Array.isArray(runs) || runs.length >= 1000 ||
       ![prNumber, currentRunId, currentAttempt].every((value) => Number.isSafeInteger(value) && value > 0) ||
@@ -54,7 +56,7 @@ export function assertDailyReviewBudget(runs, { prNumber, now = new Date(), curr
     .reduce((sum, run) => sum + (run.id === currentRunId ?
       Math.max(0, currentAttempt - 1) : run.run_attempt), 0);
   if (priorAttempts >= MAX_DAILY_PR_REVIEWS) {
-    throw new Error(`Documentation AI review daily cap reached for PR #${prNumber}: ${MAX_DAILY_PR_REVIEWS} starts per UTC day. Reuse requires an authenticated passing verdict; no new model call was made.`);
+    throw new DailyReviewCapReached(`Documentation AI review daily cap reached for PR #${prNumber}: ${MAX_DAILY_PR_REVIEWS} starts per UTC day. Reuse requires an authenticated passing verdict; no new model call was made.`);
   }
   return priorAttempts;
 }

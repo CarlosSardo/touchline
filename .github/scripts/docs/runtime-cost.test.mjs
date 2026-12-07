@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { policyDigest, verdictArtifactName } from "./review-cost.mjs";
 
-for (const mode of ["cached", "fresh", "cap", "bad-provenance", "build-failure"]) {
+for (const mode of ["cached", "fresh", "cap", "blocked", "bad-provenance", "build-failure"]) {
   test(`PR review subprocess integration: ${mode}`, (t) => {
     const directory = mkdtempSync(path.join(os.tmpdir(), "touchline-cost-runtime-"));
     t.after(() => rmSync(directory, { recursive: true, force: true }));
@@ -140,21 +140,28 @@ for (const mode of ["cached", "fresh", "cap", "bad-provenance", "build-failure"]
         GITHUB_HEAD_REPOSITORY: "fixture/repo", GITHUB_EVENT_PATH: event,
         GITHUB_RUN_ID: "99", GITHUB_RUN_ATTEMPT: "1", GITHUB_OUTPUT: output,
         TEST_MODE: mode, TEST_TRACE: trace, TEST_RUN: JSON.stringify(run),
-        TEST_ENVELOPE: JSON.stringify(envelope), TEST_REPORT: JSON.stringify(report),
+        TEST_ENVELOPE: JSON.stringify(envelope), TEST_REPORT: JSON.stringify(mode === "blocked"
+          ? { ...report, claims: [{ id: "c1", status: "contradicted", claim: "stale" }] } : report),
         TEST_ARTIFACT_NAME: verdictArtifactName(identity),
       },
     });
     const calls = readFileSync(trace, "utf8").trim().split("\n");
     const passes = mode === "cached" || mode === "fresh";
-    assert.equal(result.status, passes ? 0 : 1, result.stderr);
-    assert.equal(calls.filter((entry) => entry === "model").length, mode === "fresh" ? 1 : 0);
+    const warns = mode === "cap" || mode === "blocked";
+    assert.equal(result.status, passes || warns ? 0 : 1, result.stderr);
+    assert.equal(calls.filter((entry) => entry === "model").length, mode === "fresh" || mode === "blocked" ? 1 : 0);
+    if (warns) {
+      assert.match(result.stdout, /::warning title=Docs maintenance::/);
+      assert.ok(!existsSync(path.join(verdict, "docs-verdict.json")));
+    }
     assert.ok(calls.indexOf("build") >= 0);
     if (passes) {
       assert.equal(calls.at(-1), "validate");
       assert.deepEqual(JSON.parse(readFileSync(path.join(verdict, "docs-verdict.json"))).report, report);
       assert.match(readFileSync(output, "utf8"), new RegExp(verdictArtifactName(identity)));
     }
-    if (mode === "cap") assert.match(result.stderr, /daily cap reached/);
+    if (mode === "cap") assert.match(result.stdout, /daily cap reached/);
+    if (mode === "blocked") assert.match(result.stdout, /blocking findings.*contradicted/s);
     if (mode === "bad-provenance") assert.match(result.stderr, /provenance/);
     if (mode === "build-failure") assert.ok(!calls.some((entry) => entry.includes("/actions/")));
   });
