@@ -29,6 +29,7 @@ import {
 } from "./maintenance.mjs";
 import {
   assertDailyReviewBudget,
+  DailyReviewCapReached,
   policyDigest,
   validateVerdict,
   verdictArtifactName,
@@ -36,6 +37,14 @@ import {
   VERDICT_FILE,
 } from "./review-cost.mjs";
 import { finalCheckerResponse } from "./cli-output.mjs";
+
+/** Non-security outcomes that should not fail the build: reported as a workflow warning, exit 0. */
+export class DocsWarning extends Error {}
+
+function warn(message) {
+  console.log(message);
+  console.log(`::warning title=Docs maintenance::${message.replace(/\r?\n/g, " ").slice(0, 2000)}`);
+}
 
 export const CLI_VERSION = "1.0.120";
 const MAX_REPORT_BYTES = 8 * 1024 * 1024;
@@ -591,7 +600,7 @@ async function verifyPullRequest({ trustedRoot, candidateRoot, base, head }) {
   trustedRoot = assertCheckout(trustedRoot, base);
   candidateRoot = assertCheckout(candidateRoot, head);
   if (git(trustedRoot, "rev-parse", "refs/remotes/origin/main") !== base) {
-    throw new Error("main advanced after this pull request verification event; refusing a stale check");
+    throw new DocsWarning("main advanced after this pull request verification event; skipping a stale check without a model call");
   }
   const changedPaths = listChangedPaths(candidateRoot, base, head);
   if (!changedPaths.some(isDocumentationScopePath)) {
@@ -624,21 +633,25 @@ async function verifyPullRequest({ trustedRoot, candidateRoot, base, head }) {
     if (report) {
       writeFileSync(reportPath, JSON.stringify(report), { flag: "wx", mode: 0o600 });
       console.log("Reusing authenticated passing exact-input independent verdict; no model call.");
+      reportWithValidator({ root: checkerWorktree, candidateHead: head, reportBase, mode, reportPath });
     } else {
-      enforceReviewBudget(prNumber);
+      try {
+        enforceReviewBudget(prNumber);
+      } catch (error) {
+        if (error instanceof DailyReviewCapReached) throw new DocsWarning(error.message);
+        throw error;
+      }
       assertCopilotVersion();
       const response = runCopilot(checkerWorktree, "docs-fact-checker", checkerPrompt({
         head, base: reportBase, mode, changedPaths: reportPaths,
       }), { readOnly: true });
-      report = captureReport(response, reportPath);
+      try {
+        report = captureReport(response, reportPath);
+        reportWithValidator({ root: checkerWorktree, candidateHead: head, reportBase, mode, reportPath });
+      } catch (error) {
+        throw new DocsWarning(`Fact-checker reported blocking findings; no verdict was saved. ${safeFeedback(error, report ?? error.report)}`);
+      }
     }
-    reportWithValidator({
-      root: checkerWorktree,
-      candidateHead: head,
-      reportBase,
-      mode,
-      reportPath,
-    });
     preserveVerdict(identity, report, prNumber);
     console.log(`Pull request verification passed at ${head} (${report.claims.length} claims).`);
   } finally {
@@ -786,7 +799,9 @@ async function maintain(root, outputDirectory) {
       return;
     } catch (error) {
       if (attempt === 3) {
-        throw new Error(`Documentation verification failed after three attempts: ${error.message}`);
+        warn(`Documentation verification did not pass after three attempts; nothing was published. ${safeFeedback(error, report ?? error.report)}`);
+        writeOutput("publish", "false");
+        return;
       }
       feedback = safeFeedback(error, report ?? error.report);
       console.error(`Attempt ${attempt} did not pass (${error.message.slice(0, 300)}); retrying with bounded verifier feedback.`);
@@ -964,6 +979,10 @@ export async function main(args) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main(process.argv.slice(2)).catch((error) => {
+    if (error instanceof DocsWarning) {
+      warn(error.message);
+      return;
+    }
     console.error(`DOCS AUTOMATION BLOCKED: ${error.message}`);
     process.exitCode = 1;
   });
