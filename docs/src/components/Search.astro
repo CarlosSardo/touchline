@@ -63,174 +63,195 @@ const base = import.meta.env.BASE_URL;
     debouncedSearch: (q: string, o?: object, ms?: number) => Promise<{ results: { data: () => Promise<PagefindResult> }[] } | null>;
   };
 
-  const dialog = document.getElementById("search-dialog") as HTMLDialogElement;
-  const input = document.getElementById("search-input") as HTMLInputElement;
-  const status = document.getElementById("search-status") as HTMLElement;
-  const list = document.getElementById("search-results") as HTMLUListElement;
-  const base = dialog.dataset.base ?? "/";
   let pagefind: Promise<Pagefind> | undefined;
-  let active = -1;
-  let opener: Element | null = null;
+  let controller: AbortController | undefined;
 
-  const loadPagefind = () =>
-    (pagefind ??= (async () => {
-      const path = `${base}pagefind/pagefind.js`;
-      const pf = (await import(/* @vite-ignore */ path)) as Pagefind;
-      await pf.options({ baseUrl: base, excerptLength: 22 });
-      await pf.init();
-      return pf;
-    })());
+  document.addEventListener("astro:before-swap", () => controller?.abort());
+  document.addEventListener("astro:page-load", () => {
+    controller?.abort();
+    controller = new AbortController();
+    const { signal } = controller;
+    const dialog = document.getElementById("search-dialog") as HTMLDialogElement;
+    const input = document.getElementById("search-input") as HTMLInputElement;
+    const status = document.getElementById("search-status") as HTMLElement;
+    const list = document.getElementById("search-results") as HTMLUListElement;
+    const base = dialog.dataset.base ?? "/";
+    let active = -1;
+    let opener: Element | null = null;
 
-  const setStatus = (text: string, visible = true) => {
-    status.textContent = text;
-    status.classList.toggle("sr-only", !visible);
-  };
+    const loadPagefind = () =>
+      (pagefind ??= (async () => {
+        const path = `${base}pagefind/pagefind.js`;
+        const pf = (await import(/* @vite-ignore */ path)) as Pagefind;
+        await pf.options({ baseUrl: base, excerptLength: 22 });
+        await pf.init();
+        return pf;
+      })());
 
-  const options = () => [...list.querySelectorAll<HTMLAnchorElement>("[role=option]")];
+    const setStatus = (text: string, visible = true) => {
+      status.textContent = text;
+      status.classList.toggle("sr-only", !visible);
+    };
 
-  const setActive = (index: number) => {
-    const all = options();
-    if (!all.length) return;
-    active = (index + all.length) % all.length;
-    all.forEach((el, i) => el.setAttribute("aria-selected", String(i === active)));
-    const current = all[active];
-    input.setAttribute("aria-activedescendant", current.id);
-    current.scrollIntoView({ block: "nearest" });
-  };
+    const options = () => [...list.querySelectorAll<HTMLAnchorElement>("[role=option]")];
 
-  const optionClass =
-    "group block rounded-xl px-3 py-3 text-ink-700 outline-none hover:bg-pitch-50 aria-selected:bg-pitch-50 aria-selected:ring-2 aria-selected:ring-pitch-500 dark:text-ink-200 dark:hover:bg-ink-800 dark:aria-selected:bg-ink-800";
+    const setActive = (index: number) => {
+      const all = options();
+      if (!all.length) return;
+      active = (index + all.length) % all.length;
+      all.forEach((el, i) => el.setAttribute("aria-selected", String(i === active)));
+      const current = all[active];
+      input.setAttribute("aria-activedescendant", current.id);
+      current.scrollIntoView({ block: "nearest" });
+    };
 
-  const render = (results: PagefindResult[], query: string) => {
-    list.replaceChildren();
-    active = -1;
-    input.removeAttribute("aria-activedescendant");
-    if (!results.length) {
-      input.setAttribute("aria-expanded", "false");
-      setStatus(`No results for “${query}”. Try a broader word such as “transfer”, “youth” or “finance”.`);
-      return;
-    }
-    let n = 0;
-    for (const result of results) {
-      const li = document.createElement("li");
-      const a = document.createElement("a");
-      a.href = result.url;
-      a.id = `search-option-${n++}`;
-      a.setAttribute("role", "option");
-      a.setAttribute("aria-selected", "false");
-      a.className = optionClass;
-      const head = document.createElement("div");
-      head.className = "flex items-center gap-2";
-      const title = document.createElement("span");
-      title.className = "font-semibold text-ink-900 dark:text-white";
-      title.textContent = result.meta.title ?? result.url;
-      head.append(title);
-      const section = result.filters?.section?.[0];
-      if (section) {
-        const badge = document.createElement("span");
-        badge.className = "rounded-full bg-pitch-100 px-2 py-0.5 text-[0.7rem] font-semibold text-pitch-800 dark:bg-pitch-900 dark:text-pitch-200";
-        badge.textContent = section;
-        head.append(badge);
+    const optionClass =
+      "group block rounded-xl px-3 py-3 text-ink-700 outline-none hover:bg-pitch-50 aria-selected:bg-pitch-50 aria-selected:ring-2 aria-selected:ring-pitch-500 dark:text-ink-200 dark:hover:bg-ink-800 dark:aria-selected:bg-ink-800";
+
+    const render = (results: PagefindResult[], query: string) => {
+      list.replaceChildren();
+      active = -1;
+      input.removeAttribute("aria-activedescendant");
+      if (!results.length) {
+        input.setAttribute("aria-expanded", "false");
+        setStatus(`No results for “${query}”. Try a broader word such as “transfer”, “youth” or “finance”.`);
+        return;
       }
-      const excerpt = document.createElement("p");
-      excerpt.className = "mt-1 line-clamp-2 text-sm text-ink-500 dark:text-ink-300 [&_mark]:bg-amber-accent/40 [&_mark]:text-inherit";
-      excerpt.innerHTML = result.excerpt; // Pagefind escapes page text; only <mark> is added.
-      a.append(head, excerpt);
-      li.append(a);
-      const subs = (result.sub_results ?? []).filter((s) => s.url !== result.url && s.title !== result.meta.title).slice(0, 2);
-      if (subs.length) {
-        const ul = document.createElement("ul");
-        ul.className = "ml-4 border-l border-ink-100 pl-2 dark:border-ink-800";
-        for (const sub of subs) {
-          const subLi = document.createElement("li");
-          const subA = document.createElement("a");
-          subA.href = sub.url;
-          subA.id = `search-option-${n++}`;
-          subA.setAttribute("role", "option");
-          subA.setAttribute("aria-selected", "false");
-          subA.className = `${optionClass} py-2 text-sm`;
-          subA.textContent = `↳ ${sub.title}`;
-          subLi.append(subA);
-          ul.append(subLi);
+      let n = 0;
+      for (const result of results) {
+        const li = document.createElement("li");
+        const a = document.createElement("a");
+        a.href = result.url;
+        a.id = `search-option-${n++}`;
+        a.setAttribute("role", "option");
+        a.setAttribute("aria-selected", "false");
+        a.className = optionClass;
+        const head = document.createElement("div");
+        head.className = "flex items-center gap-2";
+        const title = document.createElement("span");
+        title.className = "font-semibold text-ink-900 dark:text-white";
+        title.textContent = result.meta.title ?? result.url;
+        head.append(title);
+        const section = result.filters?.section?.[0];
+        if (section) {
+          const badge = document.createElement("span");
+          badge.className = "rounded-full bg-pitch-100 px-2 py-0.5 text-[0.7rem] font-semibold text-pitch-800 dark:bg-pitch-900 dark:text-pitch-200";
+          badge.textContent = section;
+          head.append(badge);
         }
-        li.append(ul);
+        const excerpt = document.createElement("p");
+        excerpt.className = "mt-1 line-clamp-2 text-sm text-ink-500 dark:text-ink-300 [&_mark]:bg-amber-accent/40 [&_mark]:text-inherit";
+        excerpt.innerHTML = result.excerpt; // Pagefind escapes page text; only <mark> is added.
+        a.append(head, excerpt);
+        li.append(a);
+        const subs = (result.sub_results ?? []).filter((s) => s.url !== result.url && s.title !== result.meta.title).slice(0, 2);
+        if (subs.length) {
+          const ul = document.createElement("ul");
+          ul.className = "ml-4 border-l border-ink-100 pl-2 dark:border-ink-800";
+          for (const sub of subs) {
+            const subLi = document.createElement("li");
+            const subA = document.createElement("a");
+            subA.href = sub.url;
+            subA.id = `search-option-${n++}`;
+            subA.setAttribute("role", "option");
+            subA.setAttribute("aria-selected", "false");
+            subA.className = `${optionClass} py-2 text-sm`;
+            subA.textContent = `↳ ${sub.title}`;
+            subLi.append(subA);
+            ul.append(subLi);
+          }
+          li.append(ul);
+        }
+        list.append(li);
       }
-      list.append(li);
-    }
-    input.setAttribute("aria-expanded", "true");
-    setStatus(`${results.length} result${results.length === 1 ? "" : "s"} for “${query}”.`, false);
-  };
+      input.setAttribute("aria-expanded", "true");
+      setStatus(`${results.length} result${results.length === 1 ? "" : "s"} for “${query}”.`, false);
+    };
 
-  const search = async () => {
-    const query = input.value.trim();
-    if (!query) {
-      list.replaceChildren();
-      input.setAttribute("aria-expanded", "false");
-      setStatus("Type to search the player guide and engineering docs.");
-      return;
-    }
-    try {
-      const pf = await loadPagefind();
-      const response = await pf.debouncedSearch(query, {}, 150);
-      if (!response || input.value.trim() !== query) return;
-      render(await Promise.all(response.results.slice(0, 8).map((r) => r.data())), query);
-    } catch (error) {
-      console.error(error);
-      pagefind = undefined;
-      list.replaceChildren();
-      input.setAttribute("aria-expanded", "false");
-      setStatus(
-        import.meta.env.DEV
-          ? "Search index not found. The index is built with the site: run `npm run build && npm run preview` in docs/."
-          : "Search is unavailable right now. Please reload the page or browse the sidebar.",
-      );
-    }
-  };
+    const search = async () => {
+      const query = input.value.trim();
+      if (!query) {
+        list.replaceChildren();
+        input.setAttribute("aria-expanded", "false");
+        setStatus("Type to search the player guide and engineering docs.");
+        return;
+      }
+      try {
+        const pf = await loadPagefind();
+        const response = await pf.debouncedSearch(query, {}, 150);
+        if (!response || signal.aborted || input.value.trim() !== query) return;
+        const results = await Promise.all(response.results.slice(0, 8).map((r) => r.data()));
+        if (signal.aborted || input.value.trim() !== query) return;
+        render(results, query);
+      } catch (error) {
+        console.error(error);
+        pagefind = undefined;
+        list.replaceChildren();
+        input.setAttribute("aria-expanded", "false");
+        setStatus(
+          import.meta.env.DEV
+            ? "Search index not found. The index is built with the site: run `npm run build && npm run preview` in docs/."
+            : "Search is unavailable right now. Please reload the page or browse the sidebar.",
+        );
+      }
+    };
 
-  const open = () => {
-    if (dialog.open) return;
-    opener = document.activeElement;
-    dialog.showModal();
-    input.focus();
-    input.select();
-    void loadPagefind().catch(() => undefined);
-    if (input.value.trim()) void search();
-  };
+    const warm = () => {
+      void loadPagefind().catch((error) => {
+        pagefind = undefined;
+        console.error("Pagefind initialization failed.", error);
+      });
+    };
 
-  dialog.addEventListener("close", () => {
-    if (opener instanceof HTMLElement) opener.focus();
-  });
-  dialog.addEventListener("click", (event) => {
-    if (event.target === dialog) dialog.close();
-  });
-  dialog.querySelector("[data-search-close]")?.addEventListener("click", () => dialog.close());
-  input.addEventListener("input", () => void search());
-  input.addEventListener("keydown", (event) => {
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      setActive(active + 1);
-    } else if (event.key === "ArrowUp") {
-      event.preventDefault();
-      setActive(active - 1);
-    } else if (event.key === "Enter") {
-      const target = options()[active] ?? options()[0];
-      if (target) {
+    const open = () => {
+      if (dialog.open) return;
+      opener = document.activeElement;
+      dialog.showModal();
+      input.focus();
+      input.select();
+      warm();
+      if (input.value.trim()) void search();
+    };
+
+    dialog.addEventListener("close", () => {
+      if (opener instanceof HTMLElement) opener.focus();
+    }, { signal });
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    }, { signal });
+    dialog.querySelector("[data-search-close]")?.addEventListener("click", () => dialog.close(), { signal });
+    input.addEventListener("input", () => void search(), { signal });
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown") {
         event.preventDefault();
-        window.location.href = target.href;
+        setActive(active + 1);
+      } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+        setActive(active - 1);
+      } else if (event.key === "Enter") {
+        const target = options()[active] ?? options()[0];
+        if (target) {
+          event.preventDefault();
+          target.click();
+        }
       }
-    }
-  });
-  document.querySelectorAll("[data-search-open]").forEach((button) => button.addEventListener("click", open));
-  document.addEventListener("keydown", (event) => {
-    const target = event.target as HTMLElement | null;
-    const typing = !!target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
-    if ((event.key === "k" || event.key === "K") && (event.metaKey || event.ctrlKey)) {
-      event.preventDefault();
-      if (dialog.open) dialog.close();
-      else open();
-    } else if (event.key === "/" && !typing && !dialog.open) {
-      event.preventDefault();
-      open();
-    }
+    }, { signal });
+    document.querySelectorAll("[data-search-open]").forEach((button) => {
+      button.addEventListener("click", open, { signal });
+      button.addEventListener("pointerenter", warm, { once: true, signal });
+      button.addEventListener("focus", warm, { once: true, signal });
+    });
+    document.addEventListener("keydown", (event) => {
+      const target = event.target as HTMLElement | null;
+      const typing = !!target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+      if ((event.key === "k" || event.key === "K") && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault();
+        if (dialog.open) dialog.close();
+        else open();
+      } else if (event.key === "/" && !typing && !dialog.open) {
+        event.preventDefault();
+        open();
+      }
+    }, { signal });
   });
 </script>

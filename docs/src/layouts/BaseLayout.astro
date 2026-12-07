@@ -4,6 +4,7 @@ import "@fontsource-variable/dm-sans";
 import "../styles/global.css";
 import Header from "../components/Header.astro";
 import Search from "../components/Search.astro";
+import { ClientRouter } from "astro:transitions";
 import { REPO_URL, SITE_DESCRIPTION, SITE_TITLE, url } from "../lib/site";
 
 interface Props {
@@ -31,6 +32,7 @@ const ogImage = new URL(image || url("images/social/touchline-docs.png"), Astro.
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <ClientRouter />
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />

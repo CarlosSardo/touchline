@@ -10,7 +10,7 @@
     "build": "astro build && pagefind --site dist",
     "preview": "astro preview",
     "check": "astro check",
-    "verify": "npm run check && npm run build && node scripts/check-dist.mjs"
+    "verify": "node --test src/plugins/*.test.mjs && npm run check && npm run build && node scripts/check-dist.mjs"
   },
   "engines": {
     "node": ">=24.11.0"

@@ -1,37 +1,57 @@
 <script>
   // Renders ```mermaid blocks client-side, only on pages that have them, and re-renders on theme change.
-  const blocks = [...document.querySelectorAll<HTMLElement>('pre[data-language="mermaid"], pre > code.language-mermaid')].map(
-    (el) => (el.tagName === "CODE" ? (el.parentElement as HTMLElement) : el),
-  );
-  if (blocks.length) {
-    const sources = blocks.map((pre) => pre.textContent ?? "");
-    const holders = blocks.map((pre, i) => {
-      const figure = document.createElement("figure");
-      figure.className = "mermaid-diagram not-prose";
-      figure.setAttribute("role", "img");
-      figure.setAttribute("aria-label", `Diagram ${i + 1}`);
-      const fallback = pre.cloneNode(true) as HTMLElement;
-      fallback.classList.add("w-full");
-      figure.append(fallback);
-      pre.replaceWith(figure);
-      return figure;
-    });
-    let run = 0;
-    const draw = async () => {
-      const id = ++run;
-      try {
-        const { default: mermaid } = await import("mermaid");
-        const dark = document.documentElement.classList.contains("dark");
-        mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: dark ? "dark" : "neutral", fontFamily: "Manrope Variable, sans-serif" });
-        for (const [i, holder] of holders.entries()) {
-          const { svg } = await mermaid.render(`mermaid-${id}-${i}`, sources[i]);
-          if (id === run) holder.innerHTML = svg;
-        }
-      } catch (error) {
-        console.error("Mermaid rendering failed; showing diagram source.", error);
-      }
-    };
-    void draw();
-    document.addEventListener("themechange", () => void draw());
-  }
+  let controller: AbortController | undefined;
+  let run = 0;
+  let pending = Promise.resolve();
+  const diagramSources = new WeakMap<HTMLElement, string>();
+  document.addEventListener("astro:before-swap", () => {
+    controller?.abort();
+    run++;
+  });
+  document.addEventListener("astro:page-load", () => {
+    controller?.abort();
+    controller = new AbortController();
+    const { signal } = controller;
+    const blocks = [...document.querySelectorAll<HTMLElement>('pre[data-language="mermaid"], pre > code.language-mermaid, figure.mermaid-diagram')].map(
+      (el) => (el.tagName === "CODE" ? (el.parentElement as HTMLElement) : el),
+    );
+    if (blocks.length) {
+      const sources = blocks.map((pre) => diagramSources.get(pre) ?? pre.textContent ?? "");
+      const holders = blocks.map((pre, i) => {
+        if (diagramSources.has(pre)) return pre;
+        const figure = document.createElement("figure");
+        diagramSources.set(figure, sources[i]);
+        figure.className = "mermaid-diagram not-prose";
+        figure.setAttribute("role", "img");
+        figure.setAttribute("aria-label", `Diagram ${i + 1}`);
+        figure.setAttribute("data-pagefind-ignore", "");
+        const fallback = pre.cloneNode(true) as HTMLElement;
+        fallback.classList.add("w-full");
+        figure.append(fallback);
+        pre.replaceWith(figure);
+        return figure;
+      });
+      const draw = () => {
+        const id = ++run;
+        pending = pending.then(async () => {
+          if (signal.aborted || id !== run) return;
+          try {
+            const { default: mermaid } = await import("mermaid");
+            if (signal.aborted || id !== run) return;
+            const dark = document.documentElement.classList.contains("dark");
+            mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: dark ? "dark" : "neutral", fontFamily: "Manrope Variable, sans-serif" });
+            for (const [i, holder] of holders.entries()) {
+              if (signal.aborted || id !== run) return;
+              const { svg } = await mermaid.render(`mermaid-${id}-${i}`, sources[i]);
+              if (id === run) holder.innerHTML = svg;
+            }
+          } catch (error) {
+            console.error("Mermaid rendering failed; showing diagram source.", error);
+          }
+        });
+      };
+      void draw();
+      document.addEventListener("themechange", draw, { signal });
+    }
+  });
 </script>

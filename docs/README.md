@@ -34,6 +34,16 @@ Root documents listed in `ROOT_DOCS` ([src/lib/routes.mjs](src/lib/routes.mjs)) 
 - Sidebar order follows the links in each folder's `index.md`. An optional `order:` frontmatter value overrides it.
 - `mermaid` code blocks are rendered as diagrams in the browser.
 
+## Search and navigation
+
+Astro's client router keeps Pagefind's JavaScript, WASM and loaded index chunks warm
+between pages without changing the Tailwind design. Search initializes on button
+hover/focus or Ctrl/Command+K. `pagefind.yml` excludes navigation and code blocks;
+`rehype-pagefind.mjs` gives h2/h3 headings double weight and marks code as ignored.
+Interactive components initialize on `astro:page-load` and clean up document
+listeners/observers before swaps. The theme is copied to the incoming document
+before the swap to avoid a light-mode flash.
+
 ## Publishing
 
 [.github/workflows/docs.yml](../.github/workflows/docs.yml) builds and verifies the site for every pull request and every push to `main` that changes it or `DEVELOPMENT.md`. Only a verified build is published, so a failing change leaves the last published site in place. It publishes to GitHub Pages only after Pages is enabled with "GitHub Actions" as the source and the repository variable `DOCS_PAGES_ENABLED` is set to `true`.

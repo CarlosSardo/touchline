@@ -1,0 +1,6 @@
+exclude_selectors:
+  - nav
+  - footer
+  - aside
+  - pre
+  - .astro-code
